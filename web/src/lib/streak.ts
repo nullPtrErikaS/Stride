@@ -28,3 +28,51 @@ export function streakAfterPost(streak: Streak, today: string): Streak {
   const current = (streak.alive ? streak.current : 0) + 1;
   return { current, longest: Math.max(streak.longest, current), alive: true, last_date: today };
 }
+
+/** Streak lengths worth celebrating. Past the last one, every further year counts. */
+export const MILESTONES = [7, 30, 100, 365] as const;
+
+/** True when a streak of `days` has just reached a milestone. */
+export function isMilestone(days: number): boolean {
+  if (days <= 0) return false;
+  return (MILESTONES as readonly number[]).includes(days) || (days > 365 && days % 365 === 0);
+}
+
+/** The next milestone above `days` (always greater than `days`). */
+export function nextMilestone(days: number): number {
+  const next = MILESTONES.find((m) => m > days);
+  return next ?? (Math.floor(days / 365) + 1) * 365;
+}
+
+/** A YYYY-MM-DD date moved by `delta` days (calendar arithmetic, no time zone involved). */
+export function addDays(date: string, delta: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+export type StripDay = {
+  date: string;
+  /** One-letter weekday, e.g. "M". */
+  letter: string;
+  /** Full weekday, for screen readers. */
+  weekday: string;
+  done: boolean;
+  today: boolean;
+};
+
+/**
+ * The last 7 local days, oldest first, ending today. A day counts as done when one of `postedDates`
+ * falls on it, or when the live streak covers it (the run of `current` days ending at `last_date`).
+ * Days we know nothing about stay not-done: this never invents history.
+ */
+export function weekStrip(today: string, streak: Streak, postedDates: Iterable<string> = []): StripDay[] {
+  const done = new Set(postedDates);
+  if (streak.alive && streak.last_date && streak.current > 0) {
+    for (let k = 0; k < Math.min(streak.current, 7); k++) done.add(addDays(streak.last_date, -k));
+  }
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i - 6);
+    const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    return { date, letter: weekday.charAt(0), weekday, done: done.has(date), today: date === today };
+  });
+}
