@@ -87,8 +87,6 @@ def streak_out(info: StreakInfo) -> StreakOut:
 def post_dates(session: Session, user_ids: Sequence[int]) -> dict[int, list[date]]:
     """Distinct local post dates per user, in one query."""
     out: dict[int, list[date]] = {uid: [] for uid in user_ids}
-    if not user_ids:
-        return out
     rows = session.exec(
         select(Post.author_id, Post.local_date).where(col(Post.author_id).in_(list(user_ids))).distinct()
     ).all()
