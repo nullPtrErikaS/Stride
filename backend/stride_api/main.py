@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings, settings_from_env
 from .db import create_tables, make_engine
-from .routers import auth
+from .routers import auth, friends, posts
 from .timeutil import utcnow
 
 
@@ -33,6 +33,8 @@ def create_app(settings: Settings, *, clock: Callable[[], datetime] = utcnow) ->
         allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(auth.router)
+    app.include_router(friends.router)
+    app.include_router(posts.router)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict[str, str]:
