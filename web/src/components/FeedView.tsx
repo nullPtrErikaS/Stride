@@ -100,7 +100,7 @@ export function FeedView() {
       </aside>
 
       <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
-        <section aria-label="Today" className="rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line/80">
+        <section aria-label="Post a win" className="rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line/80">
           <Composer onPost={onPost} postedToday={postedToday} />
         </section>
 

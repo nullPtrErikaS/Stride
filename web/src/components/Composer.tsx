@@ -138,6 +138,20 @@ export function Composer({ onPost, postedToday = false }: { onPost: (text: strin
         <span className="sr-only" aria-live="polite">
           {over ? `${-remaining} characters over the limit` : remaining <= 20 ? `${remaining} characters left` : ""}
         </span>
+        {postedToday && text === "" && !sending ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={() => {
+              focusNext.current = "add";
+              setError(null);
+              setExpanded(false);
+            }}
+          >
+            Cancel
+          </Button>
+        ) : null}
         <Button type="submit" disabled={!canSend}>
           {sending ? <Spinner /> : null}
           {sending ? "Posting…" : "Post"}

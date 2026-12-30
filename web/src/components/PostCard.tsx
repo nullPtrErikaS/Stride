@@ -92,42 +92,42 @@ export function PostCard({
                 {badge}
               </span>
             ) : null}
-            {/* ⋯ sits at the end of the meta line; the negative margins keep its 44px target from growing the row. */}
-            {mine && !pending ? <span className="-my-3 ml-auto self-center">{menu.trigger}</span> : null}
+            {/* Actions end the meta line (⋯ on my posts, then cheer); negative margins keep the 44px targets from growing the row. */}
+            <span className="-my-3 -mr-2 ml-auto flex shrink-0 items-center self-center">
+              {mine && !pending ? menu.trigger : null}
+              <button
+                type="button"
+                aria-pressed={cheered}
+                disabled={pending}
+                onClick={() => {
+                  if (!cheered) setPop((n) => n + 1);
+                  onCheer(post);
+                }}
+                className={cx(
+                  "group/cheer inline-flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-full pl-1 pr-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
+                  cheered ? "text-accent" : "text-muted hover:text-ink",
+                )}
+              >
+                <span
+                  key={pop}
+                  className={cx(
+                    "grid size-8 place-items-center rounded-full transition-colors",
+                    cheered ? "bg-accent-soft ring-1 ring-accent/20" : "group-hover/cheer:bg-sunken",
+                    pop > 0 && cheered && "animate-cheer-pop",
+                  )}
+                >
+                  <CheerIcon size={21} active={cheered} />
+                </span>
+                <span className="sr-only">
+                  Cheer, {post.cheer_count} {post.cheer_count === 1 ? "cheer" : "cheers"}
+                </span>
+                <span aria-hidden="true" data-testid="cheer-count" className={cx("min-w-[1ch] tabular-nums", post.cheer_count === 0 && "hidden")}>
+                  {post.cheer_count > 0 ? post.cheer_count : ""}
+                </span>
+              </button>
+            </span>
           </header>
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>
-        </div>
-        <div className="-mr-2 flex shrink-0 items-center self-center">
-          <button
-            type="button"
-            aria-pressed={cheered}
-            disabled={pending}
-            onClick={() => {
-              if (!cheered) setPop((n) => n + 1);
-              onCheer(post);
-            }}
-            className={cx(
-              "group/cheer inline-flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-full pl-1 pr-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
-              cheered ? "text-accent" : "text-muted hover:text-ink",
-            )}
-          >
-            <span
-              key={pop}
-              className={cx(
-                "grid size-9 place-items-center rounded-full transition-colors",
-                cheered ? "bg-accent-soft ring-1 ring-accent/20" : "group-hover/cheer:bg-sunken",
-                pop > 0 && cheered && "animate-cheer-pop",
-              )}
-            >
-              <CheerIcon size={22} active={cheered} />
-            </span>
-            <span className="sr-only">
-              Cheer, {post.cheer_count} {post.cheer_count === 1 ? "cheer" : "cheers"}
-            </span>
-            <span aria-hidden="true" data-testid="cheer-count" className={cx("min-w-[1ch] tabular-nums", post.cheer_count === 0 && "hidden")}>
-              {post.cheer_count > 0 ? post.cheer_count : ""}
-            </span>
-          </button>
+          <p className="mt-1 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>
         </div>
       </div>
       {menu.panel ? <div className="mt-2">{menu.panel}</div> : null}

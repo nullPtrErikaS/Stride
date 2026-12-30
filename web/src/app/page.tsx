@@ -48,7 +48,11 @@ export default function Landing() {
         <figure aria-label="Example of a Stride post" className="relative mx-auto w-full max-w-sm pt-8">
           {/* Two friends' cards peek out behind: a feed, not a lone card. One soft shadow, no offset glow. */}
           <div aria-hidden="true" className="absolute inset-x-8 top-0 h-24 rounded-3xl bg-surface/70 ring-1 ring-line" />
-          <div aria-hidden="true" className="absolute inset-x-4 top-4 h-24 rounded-3xl bg-surface/90 shadow-card ring-1 ring-line" />
+          <div aria-hidden="true" className="absolute inset-x-4 top-4 flex h-24 items-start gap-2.5 rounded-3xl bg-surface/90 px-5 pt-3 shadow-card ring-1 ring-line">
+            <span className="size-5 rounded-full bg-avatar-1 opacity-70" />
+            <span className="mt-1.5 h-2 w-24 rounded-full bg-line" />
+            <span className="ml-auto mt-1.5 h-2 w-8 rounded-full bg-accent-soft" />
+          </div>
           <div className="relative rounded-3xl bg-surface p-5 shadow-float ring-1 ring-line">
             <div className="flex items-center gap-3">
               <Avatar name="Maya" seed="maya-landing" />
