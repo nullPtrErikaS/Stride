@@ -87,3 +87,12 @@ export function postTime(iso: string, tz: string, now: number = Date.now()): str
   if (Number.isNaN(then)) return "";
   return now - then < DAY ? relativeTime(iso, now) : clockTime(iso, tz);
 }
+
+/** The stamp on a post in a list without day headers (a profile): "3h" within a day, else "Yesterday · 7:42 PM". */
+export function postStamp(iso: string, tz: string, now: number = Date.now()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return "";
+  if (now - then < DAY) return relativeTime(iso, now);
+  const today = dayIn(new Date(now).toISOString(), tz);
+  return `${dayLabel(dayIn(iso, tz), today)} · ${clockTime(iso, tz)}`;
+}

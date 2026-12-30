@@ -84,6 +84,22 @@ export function PostList({
 
   if (state.items.length === 0) return <>{empty}</>;
 
+  const card = (post: Post) => (
+    <li key={post.id} className="animate-rise">
+      <PostCard
+        id={`${prefix}-post-${post.id}`}
+        post={post}
+        now={now}
+        tz={viewerTz}
+        mine={post.author.id === viewerId}
+        showAuthor={showAuthor}
+        badge={badgeFor?.(post) ?? null}
+        onCheer={list.toggleCheer}
+        onDelete={onDelete}
+      />
+    </li>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {list.actionError ? (
@@ -91,36 +107,24 @@ export function PostList({
           {list.actionError}
         </p>
       ) : null}
-      <div aria-label={label} role="region" className="flex flex-col gap-1">
-        {groups.map((group, g) => (
-          <section key={`${group.day}-${g}`} aria-labelledby={`${prefix}-day-${g}`}>
-            {/* Sticky under the 4rem top bar, so the day stays in view while its posts scroll by. */}
-            <h3
-              id={`${prefix}-day-${g}`}
-              className="sticky top-16 z-10 -mx-1 bg-canvas/90 px-2 py-2 text-[13px] font-semibold text-muted backdrop-blur-md"
-            >
-              {group.label}
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {group.items.map((post) => (
-                <li key={post.id} className="animate-rise">
-                  <PostCard
-                    id={`${prefix}-post-${post.id}`}
-                    post={post}
-                    now={now}
-                    tz={viewerTz}
-                    mine={post.author.id === viewerId}
-                    showAuthor={showAuthor}
-                    badge={badgeFor?.(post) ?? null}
-                    onCheer={list.toggleCheer}
-                    onDelete={onDelete}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {showAuthor ? (
+        <div aria-label={label} role="region" className="flex flex-col gap-1">
+          {groups.map((group, g) => (
+            <section key={`${group.day}-${g}`} aria-labelledby={`${prefix}-day-${g}`}>
+              {/* Sticky under the 4rem top bar, so the day stays in view while its posts scroll by. */}
+              <h3 id={`${prefix}-day-${g}`} className="sticky top-16 z-10 -mx-1 bg-canvas/90 px-2 py-2 text-[13px] font-semibold text-muted backdrop-blur-md">
+                {group.label}
+              </h3>
+              <ul className="flex flex-col gap-2">{group.items.map(card)}</ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        // One author: no day headers (a header per post is noise); each post's stamp carries its day.
+        <ul aria-label={label} className="mt-2 flex flex-col gap-2">
+          {state.items.map(card)}
+        </ul>
+      )}
       {list.moreError ? (
         <p role="alert" className="text-center text-sm text-danger">
           {list.moreError}

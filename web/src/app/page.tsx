@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ButtonLink, Logo } from "@/components/ui";
+import { CheerIcon, FlameIcon } from "@/components/icons";
+import { Avatar, ButtonLink, Logo } from "@/components/ui";
 
 const week = [
   { day: "M", done: true },
@@ -29,7 +30,8 @@ export default function Landing() {
             Daily wins, shared
           </p>
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-5xl md:text-6xl">
-            Turn your to-do list into a social experience
+            {/* "to-do" never splits across lines; text-balance evens out the rest. */}
+            Turn your <span className="whitespace-nowrap">to-do</span> list into a social experience
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted text-pretty">
             Post one thing you got done each day. Your friends see it, cheer it, and you keep a streak going together.
@@ -43,36 +45,42 @@ export default function Landing() {
           </div>
         </div>
 
-        <figure aria-label="Example of a Stride post" className="relative mx-auto w-full max-w-sm">
-          <div aria-hidden="true" className="absolute -inset-3 -z-10 rotate-2 rounded-[2rem] bg-accent-soft" />
-          <div className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <figure aria-label="Example of a Stride post" className="relative mx-auto w-full max-w-sm pt-8">
+          {/* Two friends' cards peek out behind: a feed, not a lone card. One soft shadow, no offset glow. */}
+          <div aria-hidden="true" className="absolute inset-x-8 top-0 h-24 rounded-3xl bg-surface/70 ring-1 ring-line" />
+          <div aria-hidden="true" className="absolute inset-x-4 top-4 h-24 rounded-3xl bg-surface/90 shadow-card ring-1 ring-line" />
+          <div className="relative rounded-3xl bg-surface p-5 shadow-float ring-1 ring-line">
             <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-ink font-display font-bold text-canvas">
-                M
-              </span>
+              <Avatar name="Maya" seed="maya-landing" />
               <div className="min-w-0">
                 <p className="font-semibold leading-tight">Maya</p>
                 <p className="text-xs text-muted">Today · 7:42 PM</p>
               </div>
-              <span className="ml-auto rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent-strong">
+              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent-strong">
+                <FlameIcon size={14} />
                 12-day streak
               </span>
             </div>
-            <p className="mt-4 text-[15px] leading-relaxed">Finished the stats problem set and ran 3 miles before dinner.</p>
+            <p className="mt-4 text-[17px] font-medium leading-snug">Finished the stats problem set and ran 3 miles before dinner.</p>
             <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
               <ol className="flex gap-1.5" aria-label="This week: 5 of 7 days posted">
                 {week.map(({ day, done }, i) => (
                   <li
                     key={i}
-                    className={`grid size-7 place-items-center rounded-lg text-[11px] font-bold ${
-                      done ? "bg-accent text-white" : "bg-canvas text-muted"
+                    className={`grid size-7 place-items-center rounded-full text-[11px] font-bold ${
+                      done ? "bg-accent-fill text-on-accent" : "bg-sunken text-muted ring-1 ring-line"
                     }`}
                   >
                     {day}
                   </li>
                 ))}
               </ol>
-              <span className="text-xs font-medium text-muted">4 cheers</span>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
+                <span className="grid size-8 place-items-center rounded-full bg-accent-soft">
+                  <CheerIcon size={20} active />
+                </span>
+                4<span className="sr-only"> cheers</span>
+              </span>
             </div>
           </div>
         </figure>
@@ -84,7 +92,7 @@ export default function Landing() {
           ["Keep the streak", "Post every day in your own time zone to keep it alive."],
           ["Bring friends", "Shared streaks with friends make skipping a day harder."],
         ].map(([title, body], i) => (
-          <div key={title} className="rounded-2xl border border-line bg-surface/60 p-5">
+          <div key={title} className="rounded-3xl bg-surface/70 p-5 ring-1 ring-line">
             <p className="font-display text-sm font-bold text-accent">0{i + 1}</p>
             <h2 className="mt-2 font-semibold">{title}</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">{body}</p>

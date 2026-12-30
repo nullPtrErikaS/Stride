@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Streak } from "./api";
-import { addDays, isMilestone, nextMilestone, weekStrip } from "./streak";
+import { addDays, isMilestone, milestoneProgress, nextMilestone, weekStrip } from "./streak";
 
 const s = (current: number, longest: number, alive: boolean, last_date: string | null): Streak => ({ current, longest, alive, last_date });
 
@@ -51,5 +51,16 @@ describe("weekStrip", () => {
 
   it("ignores a broken streak's count (it only trusts posts then)", () => {
     expect(weekStrip(today, s(5, 9, false, "2026-12-20")).some((d) => d.done)).toBe(false);
+  });
+});
+
+describe("milestoneProgress", () => {
+  it("measures from the previous milestone to the next", () => {
+    expect(milestoneProgress(0)).toBe(0);
+    expect(milestoneProgress(-3)).toBe(0);
+    expect(milestoneProgress(7)).toBe(0);
+    expect(milestoneProgress(14)).toBeCloseTo(7 / 23);
+    expect(milestoneProgress(3)).toBeCloseTo(3 / 7);
+    expect(milestoneProgress(400)).toBeCloseTo(35 / 365);
   });
 });

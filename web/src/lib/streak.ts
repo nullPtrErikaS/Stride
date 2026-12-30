@@ -76,3 +76,12 @@ export function weekStrip(today: string, streak: Streak, postedDates: Iterable<s
     return { date, letter: weekday.charAt(0), weekday, done: done.has(date), today: date === today };
   });
 }
+
+/** How far `days` is from the previous milestone (or 0) to the next one, 0..1. */
+export function milestoneProgress(days: number): number {
+  if (days <= 0) return 0;
+  const next = nextMilestone(days);
+  const prev = [...MILESTONES].reverse().find((m) => m <= days) ?? 0;
+  const from = days > 365 ? Math.floor(days / 365) * 365 : prev;
+  return (days - from) / (next - from);
+}

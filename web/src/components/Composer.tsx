@@ -71,7 +71,7 @@ export function Composer({ onPost, postedToday = false }: { onPost: (text: strin
         </span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="font-display text-[17px] font-semibold tracking-tight">Today&apos;s in</p>
-          <p className="mt-0.5 text-sm text-muted">Got more done? Add it too.</p>
+          <p className="mt-0.5 text-sm text-muted">Got more done?</p>
         </div>
         <Button
           ref={addRef}

@@ -1,5 +1,5 @@
 import type { Streak } from "@/lib/api";
-import { nextMilestone, weekStrip } from "@/lib/streak";
+import { milestoneProgress, nextMilestone, weekStrip } from "@/lib/streak";
 import { FlameIcon } from "./icons";
 import { cx } from "./ui";
 
@@ -31,7 +31,7 @@ export function WeekStrip({ today, streak, postedDates }: { today: string; strea
   const days = weekStrip(today, streak, postedDates);
   const count = days.filter((d) => d.done).length;
   return (
-    <ol aria-label={`Last 7 days: posted on ${count} of 7`} data-testid="week-strip" className="grid grid-cols-7 gap-1.5">
+    <ol aria-label={`Last 7 days: posted on ${count} of 7`} data-testid="week-strip" className="grid max-w-sm grid-cols-7 gap-1.5">
       {days.map((d) => (
         <li key={d.date} className="flex flex-col items-center gap-1">
           <span
@@ -106,19 +106,24 @@ export function StreakHero({
       <div className="mt-4">
         <WeekStrip today={today} streak={streak} postedDates={postedDates} />
       </div>
-      <p className="mt-4 flex flex-wrap items-center gap-x-2 border-t border-line pt-3 text-[13px] text-muted">
-        <span>Longest {streak.longest}</span>
-        <span aria-hidden="true">·</span>
-        <span>
-          Next milestone <span className="font-semibold text-ink">{next}</span>
-          <span className="sr-only"> days</span>
-        </span>
-        {lit ? (
-          <span className="ml-auto font-medium text-ink">
-            {next - streak.current} {next - streak.current === 1 ? "day" : "days"} to go
+      <div className="mt-4 border-t border-line pt-3">
+        <p className="flex items-center gap-x-2 whitespace-nowrap text-[13px] text-muted">
+          <span>Longest {streak.longest}</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Next milestone <span className="font-semibold text-ink">{next}</span>
+            <span className="sr-only"> days</span>
           </span>
-        ) : null}
-      </p>
+          <span className="ml-auto font-medium text-ink">{next - streak.current} to go</span>
+        </p>
+        {/* Progress toward the next milestone: anticipation, not pressure. */}
+        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken ring-1 ring-line">
+          <div
+            className={cx("h-full rounded-full", lit ? "bg-accent-fill" : "bg-line-strong")}
+            style={{ width: `${Math.round(milestoneProgress(lit ? streak.current : 0) * 100)}%` }}
+          />
+        </div>
+      </div>
     </section>
   );
 }

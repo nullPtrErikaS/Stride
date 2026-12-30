@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Post } from "@/lib/api";
 import { isTemp } from "@/lib/feed";
-import { fullTime, postTime } from "@/lib/time";
+import { fullTime, postStamp, postTime } from "@/lib/time";
 import { useActionMenu } from "./ActionMenu";
 import { CheerIcon, FlameIcon, TrashIcon } from "./icons";
 import { Avatar, cx } from "./ui";
@@ -83,7 +83,7 @@ export function PostCard({
               <span className="shrink-0 whitespace-nowrap text-muted">Posting…</span>
             ) : (
               <time dateTime={post.created_at} title={fullTime(post.created_at)} className="shrink-0 whitespace-nowrap text-muted">
-                {postTime(post.created_at, tz, now)}
+                {showAuthor ? postTime(post.created_at, tz, now) : postStamp(post.created_at, tz, now)}
               </time>
             )}
             {badge ? (
@@ -92,11 +92,12 @@ export function PostCard({
                 {badge}
               </span>
             ) : null}
+            {/* ⋯ sits at the end of the meta line; the negative margins keep its 44px target from growing the row. */}
+            {mine && !pending ? <span className="-my-3 ml-auto self-center">{menu.trigger}</span> : null}
           </header>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>
         </div>
         <div className="-mr-2 flex shrink-0 items-center self-center">
-          {mine && !pending ? menu.trigger : null}
           <button
             type="button"
             aria-pressed={cheered}

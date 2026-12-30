@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockTime, dayIn, dayLabel, groupByDay, postTime } from "./time";
+import { clockTime, dayIn, dayLabel, groupByDay, postStamp, postTime } from "./time";
 
 const HOUR = 3_600_000;
 
@@ -65,5 +65,15 @@ describe("postTime and clockTime", () => {
   it("falls back to UTC for an unknown zone", () => {
     expect(clockTime("2026-12-28T19:42:00Z", "Mars/Base")).toBe("7:42 PM");
     expect(clockTime("bad", "UTC")).toBe("");
+  });
+});
+
+describe("postStamp", () => {
+  const now = Date.parse("2026-12-30T18:00:00Z");
+  it("adds the day to the clock time once a post is a day old", () => {
+    expect(postStamp(new Date(now - 2 * HOUR).toISOString(), "UTC", now)).toBe("2h");
+    expect(postStamp("2026-12-29T09:15:00Z", "UTC", now)).toBe("Yesterday · 9:15 AM");
+    expect(postStamp("2026-12-20T21:30:00Z", "UTC", now)).toBe("Dec 20 · 9:30 PM");
+    expect(postStamp("bad", "UTC", now)).toBe("");
   });
 });
