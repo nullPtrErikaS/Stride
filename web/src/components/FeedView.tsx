@@ -3,6 +3,8 @@
 import { useCallback, useRef } from "react";
 import { createPost, getFeed, type Post } from "@/lib/api";
 import { streakAfterPost, streakNote, todayIn } from "@/lib/streak";
+import type { LiveStatus } from "@/lib/live";
+import { useLiveFeed } from "@/lib/use-live-feed";
 import { usePostList } from "@/lib/use-post-list";
 import { useSession } from "./AppShell";
 import { Composer } from "./Composer";
@@ -12,6 +14,32 @@ import { StreakBadge } from "./StreakBadge";
 import { ButtonLink, SectionLabel, cx } from "./ui";
 
 const loadFeed = (cursor: string | null, signal?: AbortSignal) => getFeed({ cursor, signal });
+const recentPosts = async () => (await getFeed()).items;
+
+const LIVE_TEXT: Record<LiveStatus, string> = { connecting: "Connecting…", live: "Live", reconnecting: "Reconnecting…", stopped: "" };
+
+/** A small pill saying whether new posts arrive by themselves. */
+function LiveIndicator({ status }: { status: LiveStatus }) {
+  return (
+    <p
+      role="status"
+      data-testid="live-status"
+      className={cx(
+        "inline-flex items-center gap-1.5 text-xs font-medium",
+        status === "live" ? "text-ink" : "text-muted",
+        status === "stopped" && "sr-only",
+      )}
+    >
+      {status === "stopped" ? null : (
+        <span
+          aria-hidden="true"
+          className={cx("size-2 rounded-full", status === "live" ? "bg-emerald-500" : "animate-pulse bg-line-strong")}
+        />
+      )}
+      {LIVE_TEXT[status]}
+    </p>
+  );
+}
 
 export function FeedView() {
   const { user, setUser, refreshUser } = useSession();
@@ -20,6 +48,7 @@ export function FeedView() {
   const list = usePostList(loadFeed, { onRemoved });
   const tempId = useRef(-1);
   const { dispatch } = list;
+  const live = useLiveFeed({ dispatch, viewerId: user.id, catchUp: recentPosts });
   const today = todayIn(user.tz);
   const note = streakNote(user.streak, today);
 
@@ -72,7 +101,12 @@ export function FeedView() {
       </section>
 
       <section aria-labelledby="feed-label" className="flex flex-col gap-3">
-        <SectionLabel id="feed-label" tabIndex={-1}>From you and your friends</SectionLabel>
+        <div className="flex items-center justify-between gap-3 pr-1">
+          <SectionLabel id="feed-label" tabIndex={-1}>
+            From you and your friends
+          </SectionLabel>
+          <LiveIndicator status={live} />
+        </div>
         <PostList
           list={list}
           viewerId={user.id}

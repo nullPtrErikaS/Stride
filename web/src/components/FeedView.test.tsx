@@ -43,7 +43,7 @@ describe("feed list", () => {
     const page = deferred<Response>();
     mockApi({ "GET /feed": () => page.promise });
     renderFeed();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading posts…");
+    expect(screen.getByText("Loading posts…").closest("[role=status]")).not.toBeNull();
     page.resolve(json(200, { items: [makePost({ id: 1, text: "Ran 5k", created_at: new Date(Date.now() - 3 * 3_600_000 - 60_000).toISOString() })], next_cursor: null }));
     const item = await screen.findByRole("article");
     expect(within(item).getByRole("link", { name: "Sam Lee" })).toHaveAttribute("href", "/u/sam");
