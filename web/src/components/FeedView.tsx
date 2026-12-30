@@ -50,7 +50,7 @@ export function FeedView() {
     <div className="flex flex-col gap-8">
       <h1 className="sr-only">Feed</h1>
       <section aria-label="Today" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-        <div className="flex items-center justify-between gap-4 border-b border-line bg-sunken/60 px-5 py-4">
+        <div className="flex flex-col gap-3 border-b border-line bg-sunken/60 px-5 py-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
           <div className="flex items-center gap-3">
             <StreakBadge streak={user.streak} />
             <div className="leading-tight">
@@ -60,7 +60,7 @@ export function FeedView() {
           </div>
           <p
             data-testid="streak-note"
-            className={cx("max-w-[14rem] text-right text-sm", note.tone === "nudge" ? "font-medium text-accent" : "text-muted")}
+            className={cx("text-sm min-[420px]:max-w-[14rem] min-[420px]:text-right", note.tone === "nudge" ? "font-medium text-accent" : "text-muted")}
           >
             {note.text}
           </p>
