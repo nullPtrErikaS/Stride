@@ -128,7 +128,8 @@ def test_profile_of_stranger(client, make_user):
     assert body["username"] == "stranger"
     assert body["relationship"] == "none"
     assert body["friend_streak"] is None
-    assert body["streak"] == {"current": 0, "longest": 0, "alive": False, "last_date": None}
+    # Strangers don't see streaks: last_date would tell them when this user last posted.
+    assert body["streak"] is None
     assert "email" not in body
 
 
@@ -394,3 +395,25 @@ def test_friend_request_race_returns_409(client, app, make_user, monkeypatch):
     r = client.post("/friends/requests", json={"username": "frb"}, headers=ha)
     assert r.status_code == 409
     assert r.json()["detail"] == "Request already exists"
+
+
+def test_accept_after_cancel_race_returns_404(client, app, make_user, monkeypatch):
+    from sqlmodel import Session, delete
+    from stride_api.models import Friendship
+    from stride_api.routers import friends as friends_router
+
+    _, ha = make_user("acca")
+    _, hb = make_user("accb")
+    client.post("/friends/requests", json={"username": "acca"}, headers=hb)
+    real = friends_router._incoming_pending
+
+    def load_then_cancel(session, me, username):
+        other, row = real(session, me, username)
+        with Session(app.state.engine) as s:
+            s.exec(delete(Friendship))
+            s.commit()
+        return other, row
+
+    monkeypatch.setattr(friends_router, "_incoming_pending", load_then_cancel)
+    r = client.post("/friends/requests/accb/accept", headers=ha)
+    assert r.status_code == 404

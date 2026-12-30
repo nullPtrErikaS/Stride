@@ -142,12 +142,15 @@ def decode_cursor(cursor: str) -> tuple[datetime, int]:
         stamp, post_id = json.loads(raw)
         if not isinstance(stamp, str) or not isinstance(post_id, int) or isinstance(post_id, bool):
             raise ValueError("bad cursor shape")
+        if not 0 < post_id < 2**63:
+            raise ValueError("post id out of range")
         when = datetime.fromisoformat(stamp)
-    except (binascii.Error, ValueError, TypeError, UnicodeDecodeError):
+        if when.tzinfo is None:
+            raise ValueError("cursor time has no offset")
+        when = as_utc(when)
+    except (binascii.Error, ValueError, TypeError, UnicodeDecodeError, OverflowError):
         raise _BAD_CURSOR from None
-    if when.tzinfo is None:
-        raise _BAD_CURSOR
-    return as_utc(when), post_id
+    return when, post_id
 
 
 def page_posts(

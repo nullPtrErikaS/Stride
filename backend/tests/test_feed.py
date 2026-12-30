@@ -255,3 +255,24 @@ def test_token_from_relogin_still_sees_feed(client, make_user, clock):
     clock.advance(days=1)
     a = auth_headers(login(client, "aaa"))
     assert [i["id"] for i in client.get("/feed", headers=a).json()["items"]] == [p["id"]]
+
+
+import base64 as _b64
+import json as _json
+
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("payload", [
+    ["0001-01-01T00:00:00+14:00", 1],
+    ["9999-12-31T23:59:59-14:00", 1],
+    ["2026-06-15T17:00:00+00:00", 10**30],
+    ["2026-06-15T17:00:00+00:00", 0],
+    ["2026-06-15T17:00:00+00:00", -5],
+    ["2026-06-15T17:00:00", 1],
+])
+def test_tampered_cursor_is_400(client, make_user, payload):
+    _, h = make_user("tamper")
+    cur = _b64.urlsafe_b64encode(_json.dumps(payload).encode()).decode().rstrip("=")
+    r = client.get("/feed", params={"cursor": cur}, headers=h)
+    assert r.status_code == 400
