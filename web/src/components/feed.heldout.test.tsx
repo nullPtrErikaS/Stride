@@ -80,7 +80,9 @@ describe("delete (reviewer findings; expected to fail on item/W1bc)", () => {
     });
     render(<SessionProvider value={session}><FeedView /></SessionProvider>);
     const u = userEvent.setup();
-    await u.click(await screen.findByRole("button", { name: "Delete post" }));
+    // Delete moved into the post's ⋯ menu.
+    await u.click(await screen.findByRole("button", { name: "Post options" }));
+    await u.click(screen.getByRole("menuitem", { name: "Delete post" }));
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByRole("article")).not.toBeInTheDocument());
     expect(refreshUser).toHaveBeenCalled();
@@ -93,7 +95,9 @@ describe("delete (reviewer findings; expected to fail on item/W1bc)", () => {
     });
     renderFeed();
     const u = userEvent.setup();
-    await u.click(await screen.findByRole("button", { name: "Delete post" }));
+    // Delete moved into the post's ⋯ menu.
+    await u.click(await screen.findByRole("button", { name: "Post options" }));
+    await u.click(screen.getByRole("menuitem", { name: "Delete post" }));
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1));
     expect(document.activeElement).not.toBe(document.body);

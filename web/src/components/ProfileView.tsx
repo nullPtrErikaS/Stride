@@ -5,13 +5,14 @@ import {
   ApiError, acceptRequest, cancelRequest, declineRequest, getProfile, getUserPosts, removeFriend, sendRequest,
   type Profile, type Streak,
 } from "@/lib/api";
+import { todayIn } from "@/lib/streak";
 import { usePostList } from "@/lib/use-post-list";
+import { useActionMenu } from "./ActionMenu";
 import { useSession } from "./AppShell";
-import { ConfirmButton } from "./ConfirmButton";
-import { CheckIcon, LockIcon, PlusIcon } from "./icons";
+import { CheckIcon, FlameIcon, LockIcon, LogOutIcon, PlusIcon, UserMinusIcon } from "./icons";
 import { PostList } from "./PostList";
-import { StreakBadge } from "./StreakBadge";
-import { Avatar, Button, ButtonLink, ErrorPanel, Loading, SectionLabel, Spinner } from "./ui";
+import { StreakHero } from "./StreakBadge";
+import { Avatar, Button, ButtonLink, ErrorPanel, Loading, SectionLabel, Spinner, cx } from "./ui";
 
 type State =
   | { status: "loading" }
@@ -20,7 +21,7 @@ type State =
   | { status: "ready"; profile: Profile };
 
 export function ProfileView({ username }: { username: string }) {
-  const { user, refreshUser } = useSession();
+  const { user, refreshUser, logOut } = useSession();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -68,43 +69,54 @@ export function ProfileView({ username }: { username: string }) {
   }
 
   const { profile } = state;
-  const canSeePosts = profile.relationship === "self" || profile.relationship === "friends";
+  const self = profile.relationship === "self";
+  const canSeePosts = self || profile.relationship === "friends";
 
   return (
-    <div className="flex flex-col gap-8">
-      <section aria-label="Profile" className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <section aria-label="Profile" className="rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line/80 sm:p-6">
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={profile.display_name} seed={profile.username} size="lg" />
+          <Avatar name={profile.display_name} seed={profile.username} size="lg" className="ring-4 ring-surface shadow-float" />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-2xl font-bold tracking-tight">{profile.display_name}</h1>
+            <h1 className="truncate font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{profile.display_name}</h1>
             <p className="truncate text-sm text-muted">@{profile.username}</p>
           </div>
-          <RelationshipActions profile={profile} onChanged={reload} />
+          <RelationshipActions profile={profile} onChanged={reload} onLogOut={logOut} />
         </div>
 
-        <div className="mt-6 border-t border-line pt-5">
-          {profile.streak ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <StreakTile title={profile.relationship === "self" ? "Your streak" : "Their streak"} streak={profile.streak} />
-              {profile.friend_streak ? <StreakTile title="Together" streak={profile.friend_streak} hint="Days you both posted" /> : null}
-            </div>
-          ) : (
-            <p className="flex items-center gap-3 rounded-xl bg-sunken px-4 py-3 text-sm text-muted">
-              <LockIcon size={18} className="shrink-0" />
-              Become friends to see their streak
-            </p>
-          )}
-        </div>
+        {self ? null : (
+          <div className="mt-5">
+            {profile.streak ? (
+              <div className="grid grid-cols-2 gap-3">
+                {profile.friend_streak ? <StreakTile title="Together" streak={profile.friend_streak} primary /> : null}
+                <StreakTile title="Their streak" streak={profile.streak} />
+              </div>
+            ) : (
+              <p className="flex items-center gap-3 rounded-2xl bg-sunken px-4 py-3 text-sm text-muted">
+                <LockIcon size={18} className="shrink-0" />
+                Become friends to see their streak
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
-      <section aria-labelledby="posts-label" className="flex flex-col gap-3">
-        <SectionLabel id="posts-label" tabIndex={-1}>{profile.relationship === "self" ? "Your posts" : "Posts"}</SectionLabel>
+      {self && profile.streak ? (
+        <section aria-labelledby="streak-label" className="flex flex-col gap-2">
+          <SectionLabel id="streak-label">Your streak</SectionLabel>
+          <StreakHero streak={profile.streak} today={todayIn(user.tz)} />
+        </section>
+      ) : null}
+
+      <section aria-labelledby="posts-label" className="flex flex-col gap-1">
+        <SectionLabel id="posts-label" tabIndex={-1}>{self ? "Your posts" : "Posts"}</SectionLabel>
         {canSeePosts ? (
           <ProfilePosts
             key={`${profile.username}:${profile.relationship}`}
             profile={profile}
             viewerId={user.id}
-            onRemoved={profile.relationship === "self" ? onOwnPostRemoved : undefined}
+            viewerTz={user.tz}
+            onRemoved={self ? onOwnPostRemoved : undefined}
           />
         ) : (
           <LockedPosts name={profile.display_name} />
@@ -114,23 +126,33 @@ export function ProfileView({ username }: { username: string }) {
   );
 }
 
-function StreakTile({ title, streak, hint }: { title: string; streak: Streak; hint?: string }) {
+/** One streak stat. The primary tile (Together, on a friend's profile) is the warm, larger one. */
+function StreakTile({ title, streak, primary = false }: { title: string; streak: Streak; primary?: boolean }) {
+  const lit = streak.alive && streak.current > 0;
+  const friend = title === "Together";
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sunken/60 px-4 py-3">
-      <div>
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-xs text-muted">
-          {hint ? `${hint} · ` : ""}Longest {streak.longest}
-        </p>
-      </div>
-      <StreakBadge streak={streak} label={title === "Together" ? "day friend streak" : "day streak"} />
+    <div className={cx("flex min-w-0 flex-col gap-1 rounded-2xl px-4 py-3", primary ? "bg-accent-soft ring-1 ring-accent/20" : "bg-sunken ring-1 ring-line")}>
+      <p className={cx("text-[13px] font-semibold", primary ? "text-accent-strong" : "text-muted")}>{title}</p>
+      <p className="flex items-center gap-1.5">
+        <span className="sr-only">
+          {streak.current} {friend ? "day friend streak" : "day streak"}
+        </span>
+        <FlameIcon lit={lit} size={primary ? 30 : 24} className="shrink-0" />
+        <span aria-hidden="true" className={cx("font-display font-extrabold leading-none tabular-nums tracking-tight", primary ? "text-4xl" : "text-3xl", !lit && "text-muted")}>
+          {streak.current}
+        </span>
+        <span aria-hidden="true" className="text-sm font-medium text-muted">
+          {streak.current === 1 ? "day" : "days"}
+        </span>
+      </p>
+      <p className="text-xs text-muted">{friend && !lit ? "Post on the same day to start one" : `Best ${streak.longest}`}</p>
     </div>
   );
 }
 
 function LockedPosts({ name }: { name: string }) {
   return (
-    <div data-testid="posts-locked" className="rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
+    <div data-testid="posts-locked" className="mt-2 rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-sunken text-muted">
         <LockIcon size={22} />
       </span>
@@ -140,7 +162,7 @@ function LockedPosts({ name }: { name: string }) {
   );
 }
 
-function ProfilePosts({ profile, viewerId, onRemoved }: { profile: Profile; viewerId: number; onRemoved?: () => void }) {
+function ProfilePosts({ profile, viewerId, viewerTz, onRemoved }: { profile: Profile; viewerId: number; viewerTz: string; onRemoved?: () => void }) {
   const load = useCallback(
     (cursor: string | null, signal?: AbortSignal) => getUserPosts(profile.username, { cursor, signal }),
     [profile.username],
@@ -151,10 +173,12 @@ function ProfilePosts({ profile, viewerId, onRemoved }: { profile: Profile; view
     <PostList
       list={list}
       viewerId={viewerId}
+      viewerTz={viewerTz}
+      showAuthor={false}
       label={`Posts by ${profile.display_name}`}
       headingId="posts-label"
       empty={
-        <p className="rounded-2xl border border-dashed border-line-strong px-6 py-8 text-center text-sm text-muted">
+        <p className="mt-2 rounded-3xl border border-dashed border-line-strong px-6 py-8 text-center text-sm text-muted">
           {profile.relationship === "self" ? "You haven't posted yet. Your wins will show up here." : `${profile.display_name} hasn't posted yet.`}
         </p>
       }
@@ -162,11 +186,25 @@ function ProfilePosts({ profile, viewerId, onRemoved }: { profile: Profile; view
   );
 }
 
-/** The friend action(s) for this profile: Add, Requested/Cancel, Accept/Decline, or Friends/Remove. */
-function RelationshipActions({ profile, onChanged }: { profile: Profile; onChanged: () => void }) {
+/**
+ * The action(s) for this profile: Add, Requested/Cancel, Accept/Decline, Friends + ⋯ (Remove friend),
+ * or, on your own profile, Log out.
+ */
+function RelationshipActions({ profile, onChanged, onLogOut }: { profile: Profile; onChanged: () => void; onLogOut: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const u = profile.username;
+  const menu = useActionMenu({
+    label: `Options for @${u}`,
+    actions: [
+      {
+        label: "Remove friend",
+        danger: true,
+        icon: <UserMinusIcon size={18} />,
+        confirm: { question: `Remove @${u}?`, confirmLabel: "Remove", onConfirm: () => run(() => removeFriend(u)) },
+      },
+    ],
+  });
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -184,7 +222,13 @@ function RelationshipActions({ profile, onChanged }: { profile: Profile; onChang
   let buttons: ReactNode = null;
   switch (profile.relationship) {
     case "self":
-      return null;
+      buttons = (
+        <Button variant="secondary" size="sm" onClick={onLogOut}>
+          <LogOutIcon size={17} />
+          Log out
+        </Button>
+      );
+      break;
     case "none":
       buttons = (
         <Button disabled={busy} onClick={() => void run(() => sendRequest(u))}>
@@ -221,11 +265,11 @@ function RelationshipActions({ profile, onChanged }: { profile: Profile; onChang
     case "friends":
       buttons = (
         <>
-          <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-muted">
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-sunken px-3 text-sm font-semibold text-ink ring-1 ring-line">
             <CheckIcon size={16} />
             Friends
           </span>
-          <ConfirmButton label="Remove friend" question={`Remove @${u}?`} confirmLabel="Remove" onConfirm={() => run(() => removeFriend(u))} />
+          {menu.trigger}
         </>
       );
       break;
@@ -235,6 +279,7 @@ function RelationshipActions({ profile, onChanged }: { profile: Profile; onChang
     // Below sm the actions take their own line under the name, so the name keeps its width.
     <div data-testid="profile-actions" className="flex basis-full flex-col items-start gap-1 sm:basis-auto sm:items-end">
       <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">{buttons}</div>
+      {menu.panel}
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {error}

@@ -41,12 +41,18 @@ describe.each([
     for (const bg of ["surface", "sunken"]) expect(contrast(t.muted!, t[bg]!), bg).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("avatar initials are at least 4.5:1 on every tint", () => {
+  it("white avatar initials are at least 4.5:1 on every stop of every gradient", () => {
     expect(AVATAR_TINTS).toHaveLength(6);
     for (const tint of AVATAR_TINTS) {
-      const key = tint.replace("bg-", "");
-      expect(t[key], key).toBeDefined();
-      expect(contrast(t.ink!, t[key]!), key).toBeGreaterThanOrEqual(4.5);
+      const block = css.match(new RegExp(`@utility ${tint} \\{([^}]*)\\}`))?.[1];
+      expect(block, tint).toBeDefined();
+      const stops = [...block!.matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0]);
+      expect(stops.length, tint).toBeGreaterThanOrEqual(2);
+      for (const stop of stops) expect(contrast("#ffffff", stop), `${tint} ${stop}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("the disabled primary button keeps its label readable (muted on line)", () => {
+    expect(contrast(t.muted!, t.line!)).toBeGreaterThanOrEqual(4.5);
   });
 });

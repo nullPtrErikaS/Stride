@@ -26,6 +26,12 @@ function renderFeed(user = me) {
 
 const box = () => screen.getByLabelText("What did you get done today?");
 
+/** Delete now sits behind each own post's ⋯ menu: open it and pick "Delete post". */
+async function chooseDelete(u: ReturnType<typeof userEvent.setup>, index = 0) {
+  await u.click((await screen.findAllByRole("button", { name: "Post options" }))[index]!);
+  await u.click(screen.getByRole("menuitem", { name: "Delete post" }));
+}
+
 describe("streak card", () => {
   it("shows the count, the longest, and a nudge when the streak would break today", async () => {
     mockApi({ "GET /feed": () => json(200, { items: [], next_cursor: null }) });
@@ -120,7 +126,9 @@ describe("composer", () => {
     expect(JSON.parse(api.calls("POST /posts")[0]![1]!.body as string)).toEqual({ text: "Shipped the feed" });
 
     await act(async () => save.resolve(json(201, mine({ id: 77, text: "Shipped the feed", created_at: new Date().toISOString(), local_date: today }))));
-    await waitFor(() => expect(box()).toHaveValue(""));
+    // Today is in now, so the composer folds to "Today's in · Add another", which takes focus.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add another" })).toHaveFocus());
+    expect(screen.queryByLabelText("What did you get done today?")).not.toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(within(screen.getAllByRole("article")[0]!).queryByText("Posting…")).not.toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
@@ -213,17 +221,18 @@ describe("delete", () => {
     renderFeed();
     const u = userEvent.setup();
     await screen.findByText("Mine");
-    expect(screen.getAllByRole("button", { name: "Delete post" })).toHaveLength(1);
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    expect(screen.getAllByRole("button", { name: "Post options" })).toHaveLength(1);
+    await chooseDelete(u);
     expect(screen.getByRole("group", { name: "Delete this post?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toHaveFocus();
     await u.click(screen.getByRole("button", { name: "Keep" }));
     expect(api.calls("DELETE /posts/4")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Delete post" })).toHaveFocus();
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    expect(screen.getByRole("button", { name: "Post options" })).toHaveFocus();
+    await chooseDelete(u);
     await u.keyboard("{Escape}");
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    expect(screen.getByRole("button", { name: "Post options" })).toHaveFocus();
+    await chooseDelete(u);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Mine")).not.toBeInTheDocument());
     expect(screen.getByText("Theirs")).toBeInTheDocument();
@@ -233,7 +242,7 @@ describe("delete", () => {
     mockApi({ "GET /feed": () => json(200, { items: [mine({ id: 4, text: "Mine" })], next_cursor: null }), "DELETE /posts/4": () => json(500, {}) });
     renderFeed();
     const u = userEvent.setup();
-    await u.click(await screen.findByRole("button", { name: "Delete post" }));
+    await chooseDelete(u);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/went wrong/i);
     expect(screen.getByText("Mine")).toBeInTheDocument();
@@ -250,7 +259,7 @@ describe("delete", () => {
     const u = userEvent.setup();
     await screen.findByText("Mine");
     expect(screen.getByTestId("streak-note")).toHaveTextContent("Today's in. Your streak is safe.");
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await chooseDelete(u);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByTestId("streak-note")).toHaveTextContent("Post today to start a new streak"));
     expect(api.calls("GET /me")).toHaveLength(1);
@@ -260,7 +269,7 @@ describe("delete", () => {
     const api = mockApi({ "GET /feed": () => json(200, { items: [mine({ id: 4, text: "Mine" })], next_cursor: null }), "DELETE /posts/4": () => json(500, {}) });
     renderFeed();
     const u = userEvent.setup();
-    await u.click(await screen.findByRole("button", { name: "Delete post" }));
+    await chooseDelete(u);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByRole("alert");
     expect(api.calls("GET /me")).toHaveLength(0);
@@ -277,12 +286,12 @@ describe("delete", () => {
     renderFeed();
     const u = userEvent.setup();
     await screen.findByText("First");
-    await u.click(screen.getAllByRole("button", { name: "Delete post" })[0]!);
+    await chooseDelete(u, 0);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("First")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("article")).toHaveFocus());
     expect(within(screen.getByRole("article")).getByText("Second")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await chooseDelete(u);
     await u.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByText("Your feed is quiet");
     await waitFor(() => expect(screen.getByRole("heading", { name: "From you and your friends" })).toHaveFocus());

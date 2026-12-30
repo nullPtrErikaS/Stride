@@ -30,13 +30,18 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "md" | "sm";
 
 const base =
-  "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100";
+  "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100";
 
+/*
+ * Disabled states are drawn per variant, not by fading: a faded accent reads as broken (washed-out
+ * peach in light mode, mud in dark). A disabled primary is a calm neutral chip instead.
+ * Hover only applies while enabled (not-disabled also matches links, which are never :disabled).
+ */
 const variants: Record<Variant, string> = {
-  primary: "bg-accent-fill text-on-accent hover:bg-accent-fill-hover",
-  secondary: "border border-line bg-surface text-ink hover:border-line-strong hover:bg-sunken",
-  ghost: "text-muted hover:bg-sunken hover:text-ink",
-  danger: "border border-danger/30 bg-danger-soft text-danger hover:border-danger/60",
+  primary: "bg-accent-fill text-on-accent hover:not-disabled:bg-accent-fill-hover disabled:bg-line disabled:text-muted",
+  secondary: "border border-line bg-surface text-ink hover:not-disabled:border-line-strong hover:not-disabled:bg-sunken disabled:text-muted",
+  ghost: "text-muted hover:not-disabled:bg-sunken hover:not-disabled:text-ink disabled:opacity-60",
+  danger: "border border-danger/30 bg-danger-soft text-danger hover:not-disabled:border-danger/60 disabled:opacity-60",
 };
 
 const sizes: Record<Size, string> = { md: "px-5 text-sm", sm: "min-w-11 px-3 text-sm" };
@@ -126,17 +131,17 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
   );
 }
 
-/** Small uppercase label above a group. */
+/** A quiet heading above a group: sentence case, small and semibold (no all-caps eyebrows). */
 export function SectionLabel({ children, id, className, tabIndex }: { children: ReactNode; id?: string; className?: string; tabIndex?: number }) {
   return (
-    <h2 id={id} tabIndex={tabIndex} className={cx("px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted", className)}>
+    <h2 id={id} tabIndex={tabIndex} className={cx("px-1 font-display text-[15px] font-semibold tracking-tight text-ink", className)}>
       {children}
     </h2>
   );
 }
 
-/** Initials on a soft tint that `seed` (the username) picks, so each person keeps one color. */
-export function Avatar({ name, seed, size = "md" }: { name: string; seed?: string; size?: "sm" | "md" | "lg" }) {
+/** White initials on a gradient that `seed` (the username) picks, so each person keeps one look. */
+export function Avatar({ name, seed, size = "md", className }: { name: string; seed?: string; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -147,11 +152,13 @@ export function Avatar({ name, seed, size = "md" }: { name: string; seed?: strin
     <span
       aria-hidden="true"
       className={cx(
-        "grid shrink-0 place-items-center rounded-full border border-line font-display font-semibold text-ink",
+        "grid shrink-0 select-none place-items-center rounded-full font-display font-semibold tracking-wide text-white",
         avatarTint(seed ?? name),
+        size === "xs" && "size-7 text-[10px]",
         size === "sm" && "size-9 text-xs",
         size === "md" && "size-10 text-sm",
         size === "lg" && "size-16 text-xl",
+        className,
       )}
     >
       {initials || "?"}

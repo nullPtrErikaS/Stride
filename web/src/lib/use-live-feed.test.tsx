@@ -100,7 +100,8 @@ describe("live feed in FeedView", () => {
     expect(screen.getByRole("article")).not.toHaveAttribute("aria-busy");
 
     await act(async () => save.resolve(json(201, saved)));
-    await waitFor(() => expect(screen.getByLabelText("What did you get done today?")).toHaveValue(""));
+    // The post went through, so the composer folds to "Today's in".
+    await waitFor(() => expect(screen.getByTestId("composer-done")).toBeInTheDocument());
     expect(screen.getAllByRole("article")).toHaveLength(1);
     // A late duplicate event changes nothing.
     send(ws, { type: "post.created", post: saved });

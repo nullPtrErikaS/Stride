@@ -168,9 +168,12 @@ describe("requests and friends", () => {
     const sam = await screen.findByRole("listitem", { name: "Sam Lee" });
     expect(screen.getByRole("heading", { name: "Your friends · 2" })).toBeInTheDocument();
     expect(within(sam).getByText("5 day friend streak")).toBeInTheDocument();
-    expect(within(screen.getByRole("listitem", { name: "Joan" })).getByText(/No streak together yet/)).toBeInTheDocument();
-    await u.click(within(sam).getByRole("button", { name: "Remove" }));
-    expect(within(sam).getByText("Remove @sam?")).toHaveClass("sr-only", "sm:not-sr-only"); // hidden below sm, kept for screen readers
+    expect(within(sam).getByText("Best 8")).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Joan" })).getByText("Start a streak together")).toBeInTheDocument();
+    // Remove sits behind the row's ⋯ menu, then asks inline.
+    await u.click(within(sam).getByRole("button", { name: "Options for @sam" }));
+    await u.click(within(sam).getByRole("menuitem", { name: "Remove friend" }));
+    expect(within(sam).getByRole("group", { name: "Remove @sam?" })).toBeInTheDocument();
     await u.click(within(sam).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(screen.queryByRole("listitem", { name: "Sam Lee" })).not.toBeInTheDocument());
     expect(api.calls("DELETE /friends/sam")).toHaveLength(1);

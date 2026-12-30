@@ -7,8 +7,9 @@ import { ApiError, me, type UserMe } from "@/lib/api";
 import { clearToken } from "@/lib/auth";
 import { loginHref } from "@/lib/safe-next";
 import { useHydrated, useToken } from "@/lib/use-auth";
+import { useActionMenu } from "./ActionMenu";
 import { HomeIcon, LogOutIcon, UserIcon, UsersIcon } from "./icons";
-import { Button, ErrorPanel, Loading, Logo, cx } from "./ui";
+import { Avatar, ErrorPanel, Loading, Logo, cx } from "./ui";
 
 export type Session = {
   user: UserMe;
@@ -114,9 +115,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SessionContext.Provider value={session}>
       <div className="min-h-dvh pb-24 sm:pb-12">
-        <TopBar username={session.user.username} onLogOut={logOut} />
+        <TopBar user={session.user} onLogOut={logOut} />
         {/* Keyed on the user so a different account in this tab gets fresh pages and a fresh live socket. */}
-        <main key={session.user.id} id="main" className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6 sm:pt-10">
+        <main key={session.user.id} id="main" className="mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6 sm:pt-8 lg:max-w-5xl">
           {children}
         </main>
         <BottomNav username={session.user.username} />
@@ -133,11 +134,26 @@ function navItems(username: string) {
   ];
 }
 
-function TopBar({ username, onLogOut }: { username: string; onLogOut: () => void }) {
+/** Log out lives behind the avatar (with a link to your profile), not as a top-level nav item. */
+function AccountMenu({ user, onLogOut }: { user: UserMe; onLogOut: () => void }) {
+  const menu = useActionMenu({
+    label: "Account",
+    actions: [
+      { label: "Your profile", href: `/u/${user.username}`, icon: <UserIcon size={18} /> },
+      { label: "Log out", onSelect: onLogOut, icon: <LogOutIcon size={18} /> },
+    ],
+    triggerContent: <Avatar name={user.display_name} seed={user.username} size="sm" />,
+    triggerClassName: "rounded-full hover:bg-transparent aria-expanded:bg-transparent",
+  });
+  return menu.trigger;
+}
+
+function TopBar({ user, onLogOut }: { user: UserMe; onLogOut: () => void }) {
   const pathname = usePathname() ?? "";
+  const username = user.username;
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-canvas/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:max-w-5xl">
         <Logo href="/feed" />
         <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
           {navItems(username).map((item) => {
@@ -157,10 +173,7 @@ function TopBar({ username, onLogOut }: { username: string; onLogOut: () => void
             );
           })}
         </nav>
-        <Button variant="ghost" size="sm" onClick={onLogOut}>
-          <LogOutIcon size={18} />
-          Log out
-        </Button>
+        <AccountMenu user={user} onLogOut={onLogOut} />
       </div>
     </header>
   );
