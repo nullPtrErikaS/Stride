@@ -4,10 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { ApiError, login, register } from "@/lib/api";
 import { setToken } from "@/lib/auth";
+import { useRedirectIfSignedIn } from "@/lib/use-auth";
+import { focusFirstInvalid } from "@/lib/form-focus";
 import { Button, Field, FormAlert } from "./ui";
 
 type Values = { username: string; email: string; password: string; display_name: string; tz: string };
 type Errors = Partial<Record<keyof Values, string>>;
+
+const FIELD_ORDER: Array<keyof Values> = ["username", "email", "password", "display_name", "tz"];
 
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -45,6 +49,7 @@ export function SignupForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const redirecting = useRedirectIfSignedIn(router);
 
   const update = (key: keyof Values) => (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
@@ -56,9 +61,10 @@ export function SignupForm() {
     event.preventDefault();
     if (pending) return;
     setFormError(null);
+    const form = event.currentTarget;
     const clientErrors = validateSignup(values);
     setErrors(clientErrors);
-    if (Object.keys(clientErrors).length > 0) return;
+    if (focusFirstInvalid(form, FIELD_ORDER, clientErrors)) return;
 
     setPending(true);
     try {
@@ -88,11 +94,20 @@ export function SignupForm() {
         }
         setErrors(fieldMap);
         setFormError(Object.keys(fieldMap).length > 0 ? "Please fix the highlighted fields." : error.detail);
+        focusFirstInvalid(form, FIELD_ORDER, fieldMap);
       } else {
         setFormError("Something went wrong. Try again.");
       }
       setPending(false);
     }
+  }
+
+  if (redirecting && !pending) {
+    return (
+      <p role="status" className="text-sm text-muted">
+        You&apos;re already logged in. Taking you to your feed…
+      </p>
+    );
   }
 
   return (

@@ -1,14 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getToken } from "@/lib/auth";
+import { getToken, setToken } from "@/lib/auth";
 import { router } from "@/test/next-navigation";
 import { SignupForm, browserTimeZone, validateSignup } from "./SignupForm";
 
-vi.mock("next/navigation", async () => {
-  const nav = await import("@/test/next-navigation");
-  return { useRouter: () => nav.router };
-});
+vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationModule());
 
 const user = {
   id: 1, username: "maya", display_name: "Maya", email: "maya@example.com", tz: "America/Chicago",
@@ -22,6 +19,7 @@ beforeEach(() => {
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
   router.push.mockReset();
+  router.replace.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -114,6 +112,36 @@ describe("SignupForm", () => {
     await u.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/login?created=1"));
     expect(getToken()).toBeNull();
+  });
+});
+
+describe("SignupForm focus and redirect", () => {
+  it("focuses the first invalid field; errors replace hints in the description", async () => {
+    const u = userEvent.setup();
+    render(<SignupForm />);
+    const username = screen.getByLabelText("Username");
+    expect(username).toHaveAccessibleDescription("3–20 letters, numbers or underscores.");
+    await u.type(username, "maya");
+    await u.click(screen.getByRole("button", { name: "Create account" }));
+    const email = screen.getByLabelText("Email");
+    expect(email).toHaveFocus();
+    expect(email).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Use at least 8 characters.");
+  });
+
+  it("focuses the field a 422 points at", async () => {
+    fetchMock.mockResolvedValueOnce(json(422, { detail: [{ loc: ["body", "tz"], msg: "Value error, unknown time zone" }] }));
+    render(<SignupForm />);
+    const u = await fillValid();
+    await u.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(screen.getByLabelText("Time zone")).toHaveFocus());
+  });
+
+  it("sends people who are already logged in to the feed", async () => {
+    setToken("tok", 3600);
+    render(<SignupForm />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/feed"));
+    expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { getServerSnapshot, getSnapshot, subscribe } from "./auth";
 
 const noopSubscribe = () => () => {};
@@ -17,4 +17,18 @@ export function useHydrated(): boolean {
     () => true,
     () => false,
   );
+}
+
+/**
+ * Send signed-in visitors elsewhere (used by /login and /signup). Returns true while redirecting,
+ * so the page can render a short status instead of a form.
+ */
+export function useRedirectIfSignedIn(router: { replace: (href: string) => void }, to = "/feed"): boolean {
+  const hydrated = useHydrated();
+  const token = useToken();
+  const signedIn = hydrated && token !== null;
+  useEffect(() => {
+    if (signedIn) router.replace(to);
+  }, [signedIn, router, to]);
+  return signedIn;
 }

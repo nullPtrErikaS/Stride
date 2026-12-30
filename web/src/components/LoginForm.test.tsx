@@ -1,14 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getToken } from "@/lib/auth";
+import { getToken, setToken } from "@/lib/auth";
 import { router } from "@/test/next-navigation";
 import { LoginForm } from "./LoginForm";
 
-vi.mock("next/navigation", async () => {
-  const nav = await import("@/test/next-navigation");
-  return { useRouter: () => nav.router };
-});
+vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationModule());
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -18,6 +15,7 @@ beforeEach(() => {
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
   router.push.mockReset();
+  router.replace.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -85,8 +83,53 @@ describe("LoginForm", () => {
     expect(screen.queryByText("Enter your password.")).not.toBeInTheDocument();
   });
 
+  it("goes back to the page in ?next= after logging in", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { access_token: "tok", token_type: "bearer", expires_in: 3600 }));
+    render(<LoginForm next="/friends" />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/friends"));
+  });
+
+  it.each(["//evil.example/x", "https://evil.example", "/\\evil.example"])("ignores an off-site next (%s) and goes to the feed", async (next) => {
+    fetchMock.mockResolvedValueOnce(json(200, { access_token: "tok", token_type: "bearer", expires_in: 3600 }));
+    render(<LoginForm next={next} />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/feed"));
+  });
+
+  it("sends people who are already logged in to the next page", async () => {
+    setToken("tok", 3600);
+    render(<LoginForm next="/u/sam" />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/u/sam"));
+    expect(screen.getByRole("status")).toHaveTextContent("Taking you back");
+  });
+
   it("shows a notice when given one", () => {
     render(<LoginForm notice="Your account is ready. Log in to continue." />);
     expect(screen.getByRole("status")).toHaveTextContent("Your account is ready.");
+  });
+
+  it("sends people who are already logged in to the feed", async () => {
+    setToken("tok", 3600);
+    render(<LoginForm />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/feed"));
+    expect(screen.getByRole("status")).toHaveTextContent("already logged in");
+    expect(screen.queryByRole("button", { name: "Log in" })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("focuses the first invalid field and describes it by its error", async () => {
+    const u = userEvent.setup();
+    render(<LoginForm />);
+    await u.type(screen.getByLabelText("Username or email"), "maya");
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveFocus();
+    expect(password).toHaveAccessibleDescription("Enter your password.");
+    await u.clear(screen.getByLabelText("Username or email"));
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    expect(screen.getByLabelText("Username or email")).toHaveFocus();
   });
 });

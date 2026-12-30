@@ -8,6 +8,18 @@ export type MeUpdate = components["schemas"]["MeUpdate"];
 /** Sign-up body. `tz` has a server default, so it is optional here. */
 export type RegisterIn = Omit<components["schemas"]["RegisterIn"], "tz"> & { tz?: string };
 type ValidationError = components["schemas"]["ValidationError"];
+export type Streak = components["schemas"]["StreakOut"];
+export type UserPublic = components["schemas"]["UserPublic"];
+export type Relationship = components["schemas"]["UserSearchItem"]["relationship"];
+export type UserSearchItem = components["schemas"]["UserSearchItem"];
+export type Profile = components["schemas"]["ProfileOut"];
+export type Friend = components["schemas"]["FriendOut"];
+export type FriendRequestOut = components["schemas"]["FriendRequestOut"];
+export type PendingRequest = components["schemas"]["PendingRequestOut"];
+export type FriendRequests = components["schemas"]["FriendRequestsOut"];
+export type Post = components["schemas"]["PostOut"];
+export type PostPage = components["schemas"]["PostPage"];
+export type PageOptions = { cursor?: string | null; limit?: number; signal?: AbortSignal };
 
 /** An error from the API (status = HTTP status) or from the network (status = 0). */
 export class ApiError extends Error {
@@ -147,4 +159,83 @@ export function me(signal?: AbortSignal): Promise<UserMe> {
 
 export function updateMe(body: MeUpdate, signal?: AbortSignal): Promise<UserMe> {
   return request<UserMe>("/me", { method: "PATCH", json: body, auth: true, signal });
+}
+
+// ---------- friends, profiles, search ----------
+
+/** Path segment for a username: normalised like the API does, then escaped. */
+function userSeg(username: string): string {
+  return encodeURIComponent(username.trim().toLowerCase());
+}
+
+function pageQuery({ cursor, limit }: PageOptions): string {
+  const params = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (limit !== undefined) params.set("limit", String(limit));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export function searchUsers(q: string, signal?: AbortSignal): Promise<UserSearchItem[]> {
+  return request<UserSearchItem[]>(`/users/search?${new URLSearchParams({ q: q.trim() })}`, { auth: true, signal });
+}
+
+export function getProfile(username: string, signal?: AbortSignal): Promise<Profile> {
+  return request<Profile>(`/users/${userSeg(username)}`, { auth: true, signal });
+}
+
+export function listFriends(signal?: AbortSignal): Promise<Friend[]> {
+  return request<Friend[]>("/friends", { auth: true, signal });
+}
+
+export function listRequests(signal?: AbortSignal): Promise<FriendRequests> {
+  return request<FriendRequests>("/friends/requests", { auth: true, signal });
+}
+
+/** Send a friend request. If they had already asked you, this accepts theirs (status "accepted"). */
+export function sendRequest(username: string): Promise<FriendRequestOut> {
+  return request<FriendRequestOut>("/friends/requests", { method: "POST", json: { username: username.trim().toLowerCase() }, auth: true });
+}
+
+export function acceptRequest(username: string): Promise<Friend> {
+  return request<Friend>(`/friends/requests/${userSeg(username)}/accept`, { method: "POST", auth: true });
+}
+
+export async function declineRequest(username: string): Promise<void> {
+  await request<null>(`/friends/requests/${userSeg(username)}/decline`, { method: "POST", auth: true });
+}
+
+export async function cancelRequest(username: string): Promise<void> {
+  await request<null>(`/friends/requests/${userSeg(username)}`, { method: "DELETE", auth: true });
+}
+
+export async function removeFriend(username: string): Promise<void> {
+  await request<null>(`/friends/${userSeg(username)}`, { method: "DELETE", auth: true });
+}
+
+// ---------- posts, feed, cheers ----------
+
+export function getFeed(options: PageOptions = {}): Promise<PostPage> {
+  return request<PostPage>(`/feed${pageQuery(options)}`, { auth: true, signal: options.signal });
+}
+
+/** A user's posts. The API answers 404 when you aren't friends (or the user doesn't exist). */
+export function getUserPosts(username: string, options: PageOptions = {}): Promise<PostPage> {
+  return request<PostPage>(`/users/${userSeg(username)}/posts${pageQuery(options)}`, { auth: true, signal: options.signal });
+}
+
+export function createPost(text: string): Promise<Post> {
+  return request<Post>("/posts", { method: "POST", json: { text }, auth: true });
+}
+
+export async function deletePost(postId: number): Promise<void> {
+  await request<null>(`/posts/${postId}`, { method: "DELETE", auth: true });
+}
+
+export function cheerPost(postId: number): Promise<Post> {
+  return request<Post>(`/posts/${postId}/cheer`, { method: "POST", auth: true });
+}
+
+export function uncheerPost(postId: number): Promise<Post> {
+  return request<Post>(`/posts/${postId}/cheer`, { method: "DELETE", auth: true });
 }
