@@ -59,34 +59,80 @@ class Person:
 
 PEOPLE: tuple[Person, ...] = (
     Person("demo_maya", "Maya Example", "America/Chicago", (
-        "Ran 5k before work", "Did 30 minutes of yoga", "Hit 10,000 steps", "Interval run: 6 x 400m",
-        "Stretched for 15 minutes after lifting", "Long run, 12k at an easy pace", "Core workout done",
-        "Biked to the office instead of driving", "Upper body day at the gym", "Recovery walk with the dog",
+        "Ran 5k before work", "30 minutes of yoga, finally touched my toes", "Hit 10,000 steps without trying",
+        "Intervals: 6 x 400m, last one was the fastest", "Stretched for 15 minutes after lifting",
+        "Long run, 12k at an easy pace", "Core workout done, planks are still awful",
+        "Biked to the office instead of driving", "Upper body day: new PR on rows",
+        "Recovery walk with the dog", "Swam 20 laps at the Y", "Hill repeats in the cold. Worth it",
+        "Did the stairs at work instead of the elevator all day", "Foam rolled and went to bed early",
+        "Leg day. Walking down stairs is a problem now", "Tried a spin class, survived",
+        "Easy 3 miles with a friend from work", "Mobility routine before breakfast",
+        "Squats and deadlifts, kept the form clean", "Walked to the farmers market and back",
+        "Tempo run, held my goal pace for 4k", "Pilates video in the living room",
+        "Lunch break walk around the lake", "Pushups every hour on the hour",
+        "Rode 25k on the trail", "Shoveled the whole driveway, counting it",
+        "Rest day done right: long stretch and a nap", "Ran in the snow for the first time this year",
     )),
     Person("demo_theo", "Theo Sample", "Europe/Berlin", (
         "Finished a Spanish lesson", "Reviewed 50 flashcards", "Watched a short film in Spanish, no subtitles",
         "Wrote a paragraph about my weekend in Spanish", "Practiced verb conjugations for 20 minutes",
         "Had a 15-minute call with my language partner", "Learned 12 new words", "Read a news article in Spanish",
+        "Listened to a Spanish podcast on the train", "Ordered coffee in Spanish at the café downtown",
+        "Finally get the subjunctive. Mostly", "Changed my phone to Spanish for the week",
+        "Sang along to a song and looked up every word", "Did a full unit test in the course app, 88%",
+        "Labeled everything in the kitchen with sticky notes", "Texted my language partner only in Spanish",
+        "Read two pages of a kids' book out loud", "Shadowed a news clip for 10 minutes",
+        "Wrote a short email to my tutor in Spanish", "Cleared the review pile, zero cards due",
+        "Watched a cooking show in Spanish and made the dish", "Practiced rolling my r's in the car",
+        "Translated a recipe for my mom",
     )),
     Person("demo_priya", "Priya Placeholder", "Asia/Kolkata", (
         "Set up my first Stride goal: code every day", "Solved two practice problems", "Pushed my first commit this week",
     )),
     Person("demo_jonas", "Jonas Demo", "America/Los_Angeles", (
-        "Read 20 pages", "Wrote 500 words of my draft", "Finished a chapter", "Outlined the next section",
-        "Journaled for 10 minutes", "Edited yesterday's pages", "Read a short story before bed",
-        "Wrote 800 words, best day this month",
+        "Read 20 pages", "Wrote 500 words of my draft", "Finished a chapter of the Le Guin book",
+        "Outlined the next section", "Journaled for 10 minutes", "Edited yesterday's pages",
+        "Read a short story before bed", "Wrote 800 words, best day this month",
+        "Cut a scene I loved because it didn't work", "Library run: three new books",
+        "Wrote the opening paragraph five times, kept the fourth", "Read on the bus instead of scrolling",
+        "Sent chapter two to my writing group", "Rewrote the ending of the first act",
+        "Finished the audiobook on my commute", "Wrote 300 words before work",
+        "Morning pages, three of them", "Read the first act of a play",
+        "Worked out the timeline on index cards", "Wrote a letter to my grandpa",
+        "Read 40 pages, couldn't stop", "Fixed the dialogue in the café scene",
+        "Wrote in the park for an hour", "Started a new notebook just for ideas",
     )),
     Person("demo_lena", "Lena Testwell", "Asia/Tokyo", (
         "Practiced piano for 30 minutes", "Learned the first page of a new piece", "Scales and arpeggios, 20 minutes",
         "Recorded myself playing and listened back", "Worked on the tricky bar in the second movement",
-        "Sight-reading practice",
+        "Sight-reading practice", "Played the whole nocturne through without stopping",
+        "Metronome at 80, then 90", "Hands separately on the left-hand run", "Learned a jazz voicing from a video",
+        "Played for my neighbor's kid, who clapped", "Memorized the first 16 bars",
+        "Ear training app, 15 minutes", "Slow practice on the Bach invention",
+        "Tuned up my keyboard's pedal and practiced pedaling", "Played duets with my sister over video",
+        "Practiced in the morning before work for once", "Worked on dynamics, made the quiet parts quiet",
+        "Transcribed a melody from a film I like", "Chord progressions in every key",
     )),
     Person("demo_omar", "Omar Mockford", "UTC", (
         "Cooked dinner at home", "Meal-prepped lunches for the week", "Drank 2 liters of water",
         "Tried a new vegetarian recipe", "No takeout today", "Baked bread from scratch",
-        "Packed a lunch instead of buying one",
+        "Packed a lunch instead of buying one", "Made soup with what was left in the fridge",
+        "Ate a vegetable at every meal", "Made overnight oats for the next three days",
+        "Cooked for friends, six people", "Learned to properly dice an onion",
+        "Bought groceries with a list and stuck to it", "Made a curry from my grandmother's recipe",
+        "Breakfast at home every day this week so far", "Swapped soda for sparkling water",
+        "Roasted a tray of vegetables for the week", "Tried tofu again. It was good this time",
+        "Made fresh pasta, messy but worth it", "Cooked rice that wasn't mushy",
+        "Lunch salad that actually kept me full",
     )),
 )
+
+# Posts don't repeat a text within this many days of the same person's last use of it.
+NO_REPEAT_DAYS = 10
+# Pinned texts: (username, days ago) -> the first post that day. Maya's 7th day in a row reads as a milestone.
+PINNED: dict[tuple[str, int], str] = {
+    ("demo_maya", 7): "One full week of moving every day. Celebrated with an easy 5k",
+}
 
 # Accepted friendships (both directions) and pending requests (requester, target).
 FRIENDS: tuple[tuple[str, str], ...] = (
@@ -198,9 +244,21 @@ def seed(session: Session, now: datetime, rng: random.Random) -> dict[str, dict]
 
     posts: list[tuple[Post, str]] = []
     for person in PEOPLE:
+        today = local_date_for(person.tz, now)
+        last_used: dict[str, date] = {}
+        pinned_days: set[date] = set()
         for i, moment in enumerate(plans[person.username]):
-            # The new user's posts tell a story in order; everyone else's are picked at random.
-            text = person.texts[i % len(person.texts)] if person.username == NEW_USER else rng.choice(person.texts)
+            day = local_date_for(person.tz, moment)
+            pin = PINNED.get((person.username, (today - day).days))
+            if person.username == NEW_USER:  # the new user's posts tell a story in order
+                text = person.texts[i % len(person.texts)]
+            elif pin and day not in pinned_days:
+                text = pin
+                pinned_days.add(day)
+            else:  # random, but nothing the same person said in the last NO_REPEAT_DAYS days
+                fresh = [t for t in person.texts if t not in last_used or (day - last_used[t]).days >= NO_REPEAT_DAYS]
+                text = rng.choice(fresh or list(person.texts))
+            last_used[text] = day
             post = Post(author_id=users[person.username].id, text=text, created_at=moment,
                         local_date=local_date_for(person.tz, moment))
             posts.append((post, person.username))
