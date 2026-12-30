@@ -1,0 +1,51 @@
+"""App factory. Run with: uvicorn stride_api.main:app (reads settings from env)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+from datetime import datetime
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import Settings, settings_from_env
+from .db import create_tables, make_engine
+from .routers import auth
+from .timeutil import utcnow
+
+
+def create_app(settings: Settings, *, clock: Callable[[], datetime] = utcnow) -> FastAPI:
+    engine = make_engine(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        create_tables(engine)
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="Stride API", version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.clock = clock
+    app.add_middleware(
+        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
+    )
+    app.include_router(auth.router)
+
+    @app.get("/health", tags=["meta"])
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+def _app_from_env() -> FastAPI:  # pragma: no cover - exercised by the real-run check
+    return create_app(settings_from_env())
+
+
+def __getattr__(name: str):  # pragma: no cover - lazy so importing the package needs no env
+    if name == "app":
+        return _app_from_env()
+    raise AttributeError(name)
