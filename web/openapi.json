@@ -1,0 +1,1483 @@
+{
+ "components": {
+  "schemas": {
+   "Body_login_auth_login_post": {
+    "properties": {
+     "client_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Id"
+     },
+     "client_secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "password",
+      "title": "Client Secret"
+     },
+     "grant_type": {
+      "anyOf": [
+       {
+        "pattern": "^password$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grant Type"
+     },
+     "password": {
+      "format": "password",
+      "title": "Password",
+      "type": "string"
+     },
+     "scope": {
+      "default": "",
+      "title": "Scope",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "Body_login_auth_login_post",
+    "type": "object"
+   },
+   "FriendOut": {
+    "properties": {
+     "friend_streak": {
+      "$ref": "#/components/schemas/StreakOut"
+     },
+     "since": {
+      "format": "date-time",
+      "title": "Since",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserPublic"
+     }
+    },
+    "required": [
+     "user",
+     "since",
+     "friend_streak"
+    ],
+    "title": "FriendOut",
+    "type": "object"
+   },
+   "FriendRequestIn": {
+    "properties": {
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username"
+    ],
+    "title": "FriendRequestIn",
+    "type": "object"
+   },
+   "FriendRequestOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "accepted"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserPublic"
+     }
+    },
+    "required": [
+     "user",
+     "status",
+     "created_at"
+    ],
+    "title": "FriendRequestOut",
+    "type": "object"
+   },
+   "FriendRequestsOut": {
+    "properties": {
+     "incoming": {
+      "items": {
+       "$ref": "#/components/schemas/PendingRequestOut"
+      },
+      "title": "Incoming",
+      "type": "array"
+     },
+     "outgoing": {
+      "items": {
+       "$ref": "#/components/schemas/PendingRequestOut"
+      },
+      "title": "Outgoing",
+      "type": "array"
+     }
+    },
+    "required": [
+     "incoming",
+     "outgoing"
+    ],
+    "title": "FriendRequestsOut",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "MeUpdate": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "tz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tz"
+     }
+    },
+    "title": "MeUpdate",
+    "type": "object"
+   },
+   "PendingRequestOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserPublic"
+     }
+    },
+    "required": [
+     "user",
+     "created_at"
+    ],
+    "title": "PendingRequestOut",
+    "type": "object"
+   },
+   "PostIn": {
+    "properties": {
+     "text": {
+      "maxLength": 280,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "PostIn",
+    "type": "object"
+   },
+   "PostOut": {
+    "properties": {
+     "author": {
+      "$ref": "#/components/schemas/UserPublic"
+     },
+     "cheer_count": {
+      "title": "Cheer Count",
+      "type": "integer"
+     },
+     "cheered_by_me": {
+      "title": "Cheered By Me",
+      "type": "boolean"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "local_date": {
+      "format": "date",
+      "title": "Local Date",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "author",
+     "text",
+     "created_at",
+     "local_date",
+     "cheer_count",
+     "cheered_by_me"
+    ],
+    "title": "PostOut",
+    "type": "object"
+   },
+   "PostPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PostOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "title": "PostPage",
+    "type": "object"
+   },
+   "ProfileOut": {
+    "properties": {
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "friend_streak": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StreakOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "relationship": {
+      "enum": [
+       "self",
+       "none",
+       "friends",
+       "outgoing",
+       "incoming"
+      ],
+      "title": "Relationship",
+      "type": "string"
+     },
+     "streak": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StreakOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "display_name",
+     "relationship",
+     "streak",
+     "friend_streak"
+    ],
+    "title": "ProfileOut",
+    "type": "object"
+   },
+   "RegisterIn": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Password",
+      "type": "string"
+     },
+     "tz": {
+      "default": "UTC",
+      "title": "Tz",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "email",
+     "password"
+    ],
+    "title": "RegisterIn",
+    "type": "object"
+   },
+   "StreakOut": {
+    "properties": {
+     "alive": {
+      "title": "Alive",
+      "type": "boolean"
+     },
+     "current": {
+      "title": "Current",
+      "type": "integer"
+     },
+     "last_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Date"
+     },
+     "longest": {
+      "title": "Longest",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "current",
+     "longest",
+     "alive",
+     "last_date"
+    ],
+    "title": "StreakOut",
+    "type": "object"
+   },
+   "TokenOut": {
+    "properties": {
+     "access_token": {
+      "title": "Access Token",
+      "type": "string"
+     },
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "token_type": {
+      "default": "bearer",
+      "title": "Token Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_token",
+     "expires_in"
+    ],
+    "title": "TokenOut",
+    "type": "object"
+   },
+   "UserMe": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "streak": {
+      "$ref": "#/components/schemas/StreakOut"
+     },
+     "tz": {
+      "title": "Tz",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "display_name",
+     "email",
+     "tz",
+     "created_at",
+     "streak"
+    ],
+    "title": "UserMe",
+    "type": "object"
+   },
+   "UserPublic": {
+    "description": "What anyone signed in may see about a user. Never includes email.",
+    "properties": {
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "display_name"
+    ],
+    "title": "UserPublic",
+    "type": "object"
+   },
+   "UserSearchItem": {
+    "properties": {
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "relationship": {
+      "enum": [
+       "self",
+       "none",
+       "friends",
+       "outgoing",
+       "incoming"
+      ],
+      "title": "Relationship",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "display_name",
+     "relationship"
+    ],
+    "title": "UserSearchItem",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "OAuth2PasswordBearer": {
+    "flows": {
+     "password": {
+      "scopes": {},
+      "tokenUrl": "/auth/login"
+     }
+    },
+    "type": "oauth2"
+   }
+  }
+ },
+ "info": {
+  "title": "Stride API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/auth/login": {
+   "post": {
+    "description": "OAuth2 password form. `username` may be the username or the email.",
+    "operationId": "login_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_login_auth_login_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/auth/register": {
+   "post": {
+    "operationId": "register_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserMe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/feed": {
+   "get": {
+    "operationId": "feed_feed_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Feed",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/friends": {
+   "get": {
+    "operationId": "list_friends_friends_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/FriendOut"
+         },
+         "title": "Response List Friends Friends Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "List Friends",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/friends/requests": {
+   "get": {
+    "operationId": "list_requests_friends_requests_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FriendRequestsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "List Requests",
+    "tags": [
+     "friends"
+    ]
+   },
+   "post": {
+    "operationId": "send_request_friends_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FriendRequestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FriendRequestOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Send Request",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/friends/requests/{username}": {
+   "delete": {
+    "operationId": "cancel_request_friends_requests__username__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Cancel Request",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/friends/requests/{username}/accept": {
+   "post": {
+    "operationId": "accept_request_friends_requests__username__accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FriendOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Accept Request",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/friends/requests/{username}/decline": {
+   "post": {
+    "operationId": "decline_request_friends_requests__username__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Decline Request",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/friends/{username}": {
+   "delete": {
+    "operationId": "unfriend_friends__username__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Unfriend",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Health Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "meta"
+    ]
+   }
+  },
+  "/me": {
+   "get": {
+    "operationId": "read_me_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserMe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Read Me",
+    "tags": [
+     "auth"
+    ]
+   },
+   "patch": {
+    "operationId": "update_me_me_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserMe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Update Me",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/posts": {
+   "post": {
+    "operationId": "create_post_posts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PostIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Create Post",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/posts/{post_id}": {
+   "delete": {
+    "operationId": "delete_post_posts__post_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Delete Post",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/posts/{post_id}/cheer": {
+   "delete": {
+    "operationId": "uncheer_posts__post_id__cheer_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Uncheer",
+    "tags": [
+     "posts"
+    ]
+   },
+   "post": {
+    "operationId": "cheer_posts__post_id__cheer_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Cheer",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/users/search": {
+   "get": {
+    "operationId": "search_users_users_search_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "maxLength": 20,
+       "minLength": 1,
+       "title": "Q",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserSearchItem"
+         },
+         "title": "Response Search Users Users Search Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Search Users",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/users/{username}": {
+   "get": {
+    "operationId": "profile_users__username__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "Profile",
+    "tags": [
+     "friends"
+    ]
+   }
+  },
+  "/users/{username}/posts": {
+   "get": {
+    "operationId": "user_posts_users__username__posts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "username",
+      "required": true,
+      "schema": {
+       "title": "Username",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cursor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "summary": "User Posts",
+    "tags": [
+     "posts"
+    ]
+   }
+  }
+ }
+}

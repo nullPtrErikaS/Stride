@@ -1,0 +1,116 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import { ApiError, login, register } from "@/lib/api";
+import { setToken } from "@/lib/auth";
+import { Button, Field, FormAlert } from "./ui";
+
+type Values = { username: string; email: string; password: string; display_name: string; tz: string };
+type Errors = Partial<Record<keyof Values, string>>;
+
+const USERNAME = /^[a-z0-9_]{3,20}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function validateSignup(v: Values): Errors {
+  const errors: Errors = {};
+  if (!USERNAME.test(v.username.trim().toLowerCase())) {
+    errors.username = "Use 3 to 20 letters, numbers or underscores.";
+  }
+  if (!EMAIL.test(v.email.trim())) errors.email = "Enter a valid email address.";
+  if (v.password.length < 8) errors.password = "Use at least 8 characters.";
+  else if (v.password.length > 128) errors.password = "Use 128 characters or fewer.";
+  if (v.display_name.trim().length > 50) errors.display_name = "Use 50 characters or fewer.";
+  if (!v.tz.trim()) errors.tz = "Enter a time zone, like America/Chicago.";
+  return errors;
+}
+
+export function SignupForm() {
+  const router = useRouter();
+  const [values, setValues] = useState<Values>(() => ({
+    username: "",
+    email: "",
+    password: "",
+    display_name: "",
+    tz: browserTimeZone(),
+  }));
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const update = (key: keyof Values) => (event: ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setValues((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setFormError(null);
+    const clientErrors = validateSignup(values);
+    setErrors(clientErrors);
+    if (Object.keys(clientErrors).length > 0) return;
+
+    setPending(true);
+    try {
+      const username = values.username.trim().toLowerCase();
+      await register({
+        username,
+        email: values.email.trim(),
+        password: values.password,
+        display_name: values.display_name.trim() || null,
+        tz: values.tz.trim(),
+      });
+      let token;
+      try {
+        token = await login(username, values.password);
+      } catch {
+        // The account exists now; send them to log in rather than retrying sign-up (which would 409).
+        router.push("/login?created=1");
+        return;
+      }
+      setToken(token.access_token, token.expires_in);
+      router.push("/feed");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const fieldMap: Errors = {};
+        for (const [key, msg] of Object.entries(error.fields)) {
+          if (key in values) fieldMap[key as keyof Values] = msg;
+        }
+        setErrors(fieldMap);
+        setFormError(Object.keys(fieldMap).length > 0 ? "Please fix the highlighted fields." : error.detail);
+      } else {
+        setFormError("Something went wrong. Try again.");
+      }
+      setPending(false);
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" aria-busy={pending}>
+      <FormAlert message={formError} />
+      <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required
+        value={values.username} onChange={update("username")} error={errors.username} hint="3–20 letters, numbers or underscores." />
+      <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" required
+        value={values.email} onChange={update("email")} error={errors.email} />
+      <Field label="Password" name="password" type="password" autoComplete="new-password" required
+        value={values.password} onChange={update("password")} error={errors.password} hint="At least 8 characters." />
+      <Field label="Display name (optional)" name="display_name" autoComplete="nickname"
+        value={values.display_name} onChange={update("display_name")} error={errors.display_name} hint="Shown to friends. Defaults to your username." />
+      <Field label="Time zone" name="tz" autoComplete="off" spellCheck={false} required
+        value={values.tz} onChange={update("tz")} error={errors.tz} hint="Your streak day ends at midnight here." />
+      <Button type="submit" disabled={pending} className="mt-2 w-full">
+        {pending ? "Creating your account…" : "Create account"}
+      </Button>
+    </form>
+  );
+}
