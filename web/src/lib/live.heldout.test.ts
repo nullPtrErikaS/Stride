@@ -22,7 +22,8 @@ beforeEach(() => setToken("tok", 3600));
 afterEach(() => vi.useRealTimers());
 
 function renderFeed(strict = false) {
-  const tree = createElement(TestSession, { user: me }, createElement(FeedView));
+  // eslint-disable-next-line react/no-children-prop -- TestSession requires children as a prop in its type
+  const tree = createElement(TestSession, { user: me, children: createElement(FeedView) });
   return render(strict ? createElement(StrictMode, null, tree) : tree);
 }
 
