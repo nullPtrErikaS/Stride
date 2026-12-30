@@ -1,25 +1,78 @@
 @import "tailwindcss";
 
 @theme {
+  /* Neutral warm-grey surfaces; one accent (ember) used sparingly. Values swap for dark mode below. */
   --color-canvas: #f5f4f0;
   --color-surface: #ffffff;
+  --color-sunken: #f9f8f6;
   --color-ink: #1c1b19;
   --color-muted: #64615a;
-  --color-line: #e3e0d8;
-  /* One accent: ember orange. #c2410c on white is 5.2:1 (AA for text). */
+  --color-line: #e5e2db;
+  --color-line-strong: #d3cfc6;
+  /* #c2410c on white is 5.2:1 (AA for text). */
   --color-accent: #c2410c;
   --color-accent-strong: #9a3412;
   --color-accent-soft: #fff1e8;
+  /* Filled buttons: background and the text on it. */
+  --color-accent-fill: #c2410c;
+  --color-accent-fill-hover: #9a3412;
+  --color-on-accent: #ffffff;
   --color-danger: #b42318;
   --color-danger-soft: #fef3f2;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: ui-rounded, "SF Pro Rounded", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.04), 0 2px 8px -2px rgb(28 27 25 / 0.05);
+  --shadow-float: 0 8px 24px -8px rgb(28 27 25 / 0.18);
+
+  --animate-cheer-pop: cheer-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  --animate-flame: flame 2.8s ease-in-out infinite;
+  --animate-rise: rise 220ms ease-out;
+
+  @keyframes cheer-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.28); }
+    100% { transform: scale(1); }
+  }
+  @keyframes flame {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    30% { transform: scale(1.04, 0.97) rotate(-2deg); }
+    60% { transform: scale(0.98, 1.04) rotate(1.5deg); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #121110;
+    --color-surface: #1b1a18;
+    --color-sunken: #171614;
+    --color-ink: #ecebe6;
+    --color-muted: #a29e95;
+    --color-line: #2c2a26;
+    --color-line-strong: #3d3a35;
+    /* #fb923c on #1b1a18 is about 7.6:1. */
+    --color-accent: #fb923c;
+    --color-accent-strong: #fdba74;
+    --color-accent-soft: #2a1c12;
+    /* Dark text on the lighter ember keeps button labels at AA. */
+    --color-accent-fill: #fb923c;
+    --color-accent-fill-hover: #fdba74;
+    --color-on-accent: #1f1206;
+    --color-danger: #f97066;
+    --color-danger-soft: #2c1513;
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.02);
+    --shadow-float: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  }
 }
 
 @layer base {
   html {
-    color-scheme: light;
+    color-scheme: light dark;
     -webkit-text-size-adjust: 100%;
   }
   body {
@@ -35,6 +88,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

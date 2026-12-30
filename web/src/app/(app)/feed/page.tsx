@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { FeedHome } from "@/components/FeedHome";
+import { FeedView } from "@/components/FeedView";
 
 export const metadata: Metadata = { title: "Feed" };
 
 export default function FeedPage() {
-  return <FeedHome />;
+  return <FeedView />;
 }
