@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Annotated
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from functools import lru_cache
+from zoneinfo import ZoneInfo, available_timezones
 
 from pydantic import AfterValidator
 
@@ -26,12 +27,23 @@ def to_db(value: datetime) -> datetime:
 UTCDateTime = Annotated[datetime, AfterValidator(as_utc)]
 
 
+_NOT_USER_ZONES = {"localtime", "Factory", "posixrules"}
+
+
+@lru_cache(maxsize=1)
+def _zones() -> frozenset[str]:
+    return frozenset(
+        z for z in available_timezones()
+        if z not in _NOT_USER_ZONES and not z.startswith(("right/", "posix/"))
+    )
+
+
 def valid_tz(name: str) -> str:
-    """Return name if it's a known IANA zone, else raise ValueError."""
-    if not name or name != name.strip() or ".." in name or name.startswith("/"):
+    """Return name if it's a known IANA zone a person could live in, else raise ValueError.
+
+    Excludes host-dependent or odd entries like "localtime", "Factory" and "right/UTC".
+    """
+    if not isinstance(name, str) or len(name) > 64 or name not in _zones():
         raise ValueError(f"unknown time zone: {name!r}")
-    try:
-        ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ValueError(f"unknown time zone: {name!r}") from exc
+    ZoneInfo(name)  # must load
     return name

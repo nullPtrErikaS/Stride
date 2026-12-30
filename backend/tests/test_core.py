@@ -74,3 +74,13 @@ def test_cors_allows_configured_origin_only(client):
 def test_openapi_lists_routes(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/auth/register", "/auth/login", "/me", "/health"} <= set(paths)
+
+
+@pytest.mark.parametrize("name", ["localtime", "Factory", "posixrules", "right/UTC", "posix/UTC", "A" * 65])
+def test_valid_tz_rejects_odd_zones(name):
+    with pytest.raises(ValueError):
+        valid_tz(name)
+
+
+def test_secret_not_in_repr():
+    assert "s3cr3t" not in repr(Settings(secret_key="s3cr3t" * 10))

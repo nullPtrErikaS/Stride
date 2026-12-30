@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, or_, select
 
 from ..deps import ClockDep, CurrentUser, SessionDep, SettingsDep
@@ -16,6 +17,8 @@ from ..streaks import personal_streak, today_in
 from ..timeutil import to_db
 
 router = APIRouter(tags=["auth"])
+
+_IN_USE = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username or email already in use")
 
 
 def user_streak(session, user: User, now) -> StreakOut:
@@ -38,15 +41,20 @@ def register(body: RegisterIn, session: SessionDep, clock: ClockDep) -> UserMe:
         select(User).where(or_(User.username == body.username, func.lower(User.email) == email))
     ).first()
     if taken is not None:
-        # One message for both cases so sign-up can't be used to test which emails exist.
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username or email already in use")
+        # One message for both cases. Sign-up still reveals that an email is in use (as most sites do).
+        raise _IN_USE
     now = clock()
     user = User(
         username=body.username, email=email, display_name=body.display_name or body.username,
         password_hash=hash_password(body.password), tz=body.tz, created_at=to_db(now),
     )
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Two sign-ups for the same name or email at once: the second loses the race.
+        session.rollback()
+        raise _IN_USE from None
     session.refresh(user)
     return me_out(session, user, now)
 

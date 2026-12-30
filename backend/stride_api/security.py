@@ -33,9 +33,12 @@ def create_access_token(user_id: int, *, secret: str, minutes: int, now: datetim
 
 
 def decode_access_token(token: str, *, secret: str, now: datetime, algorithm: str = "HS256") -> tuple[int, int]:
-    """Return (user_id, exp). Raises TokenError on any problem."""
+    """Return (user_id, exp). Raises TokenError on any problem.
+
+    Expiry is checked against the app clock (``now``), not PyJWT's wall clock, so there is one clock.
+    """
     try:
-        payload = jwt.decode(token, secret, algorithms=[algorithm], options={"verify_exp": False, "require": ["sub", "exp"]})
+        payload = jwt.decode(token, secret, algorithms=[algorithm], options={"verify_exp": False, "verify_iat": False, "verify_nbf": False, "require": ["sub", "exp"]})
     except jwt.InvalidTokenError as exc:
         raise TokenError(str(exc)) from exc
     if payload.get("typ") != "access":
