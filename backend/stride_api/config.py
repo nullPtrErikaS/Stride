@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 _MIN_SECRET_LEN = 32
@@ -14,6 +15,8 @@ class Settings:
     database_url: str = "sqlite:///./stride.db"
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
     token_minutes: int = 60
+    # Optional regex of extra allowed origins, e.g. for a host's preview URLs. Unset means none.
+    cors_origin_regex: str | None = None
     jwt_algorithm: str = field(default="HS256")
 
     def __post_init__(self) -> None:
@@ -24,6 +27,11 @@ class Settings:
             )
         if self.token_minutes <= 0:
             raise ValueError("STRIDE_TOKEN_MINUTES must be positive")
+        if self.cors_origin_regex is not None:
+            try:
+                re.compile(self.cors_origin_regex)
+            except re.error as exc:
+                raise ValueError(f"STRIDE_CORS_ORIGIN_REGEX is not a valid regex: {exc}") from exc
 
 
 def settings_from_env(env: dict[str, str] | None = None) -> Settings:
@@ -38,4 +46,5 @@ def settings_from_env(env: dict[str, str] | None = None) -> Settings:
         database_url=env.get("STRIDE_DATABASE_URL", "sqlite:///./stride.db"),
         cors_origins=origins,
         token_minutes=int(env.get("STRIDE_TOKEN_MINUTES", "60")),
+        cors_origin_regex=env.get("STRIDE_CORS_ORIGIN_REGEX", "").strip() or None,
     )

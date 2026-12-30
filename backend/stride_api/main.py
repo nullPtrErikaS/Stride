@@ -39,7 +39,8 @@ def create_app(
     app.state.live = ConnectionManager(engine, clock)
     app.state.broker.subscribe(app.state.live.handle_event)
     app.add_middleware(
-        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
+        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_origin_regex=settings.cors_origin_regex,
+        allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(auth.router)
