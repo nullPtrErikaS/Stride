@@ -1,7 +1,7 @@
 """Live updates (B6): a broker for domain events and a manager for open WebSockets.
 
-Flow: an HTTP route commits, then calls ``publish(Event(...))``. The broker hands the event to every
-subscriber; the ConnectionManager is one. The manager works out recipients from the database at that
+Flow: an HTTP route commits, then calls ``publish(Event(...))``, which only queues it. The broker's
+single delivery thread hands each event, in order, to every subscriber; the ConnectionManager is one. The manager works out recipients from the database at that
 moment (author or cheerer plus the author's *accepted* friends, limited to users with an open socket),
 builds each recipient's message, and hands it to that socket's queue on the event loop.
 
@@ -9,7 +9,8 @@ Thread-to-loop handoff
 ----------------------
 FastAPI runs sync routes in a worker thread, while every socket lives on the event loop. Each
 connection stores the loop it was opened on (``asyncio.get_running_loop()`` inside ``serve``). The
-manager does its blocking database work in the publishing thread, then calls
+manager does its blocking database work in the broker's delivery thread (never a request thread, so
+a request never holds two DB connections), then calls
 ``loop.call_soon_threadsafe(self._enqueue, conn, message)``. ``_enqueue`` therefore only ever runs on
 the loop, so the per-socket ``asyncio.Queue`` is touched by one thread only. The registry of
 connections is a dict guarded by a ``threading.Lock`` because both sides read or change it.
@@ -27,7 +28,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import queue
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -64,7 +67,9 @@ Handler = Callable[[Event], None]
 
 
 class Broker(Protocol):
-    def publish(self, event: Event) -> None: ...
+    def publish(self, event: Event) -> None:
+        """Queue an event for delivery. Must not block on delivery or touch the DB."""
+        ...
 
     def subscribe(self, handler: Handler) -> Callable[[], None]:
         """Register a handler; returns a function that unsubscribes it."""
@@ -72,11 +77,20 @@ class Broker(Protocol):
 
 
 class InMemoryBroker:
-    """Single-process broker: publish calls each handler in the publishing thread."""
+    """Single-process broker with one delivery thread.
 
-    def __init__(self) -> None:
+    ``publish`` only puts the event on a bounded queue and returns, so an HTTP request never waits on
+    delivery and never holds a second DB connection. One worker thread calls the handlers in order,
+    which also gives every socket the events in the order they were published. If the queue is full
+    (handlers far behind), the event is dropped and logged rather than slowing requests down.
+    """
+
+    def __init__(self, max_pending: int = 10_000) -> None:
         self._lock = threading.Lock()
         self._handlers: list[Handler] = []
+        self._queue: queue.Queue[Event | None] = queue.Queue(maxsize=max_pending)
+        self._thread: threading.Thread | None = None
+        self._closed = False
 
     def subscribe(self, handler: Handler) -> Callable[[], None]:
         with self._lock:
@@ -89,14 +103,54 @@ class InMemoryBroker:
 
         return unsubscribe
 
-    def publish(self, event: Event) -> None:
+    def _ensure_worker(self) -> None:
         with self._lock:
-            handlers = list(self._handlers)
-        for handler in handlers:
+            if self._thread is None and not self._closed:
+                self._thread = threading.Thread(target=self._run, name="stride-live", daemon=True)
+                self._thread.start()
+
+    def publish(self, event: Event) -> None:
+        if self._closed:
+            return
+        self._ensure_worker()
+        try:
+            self._queue.put_nowait(event)
+        except queue.Full:
+            log.error("live queue full; dropping %s", event)
+
+    def _run(self) -> None:
+        while True:
+            event = self._queue.get()
             try:
-                handler(event)
-            except Exception:
-                log.exception("live handler failed for %s", event)
+                if event is None:
+                    return
+                with self._lock:
+                    handlers = list(self._handlers)
+                for handler in handlers:
+                    try:
+                        handler(event)
+                    except Exception:
+                        log.exception("live handler failed for %s", event)
+            finally:
+                self._queue.task_done()
+
+    def flush(self, timeout: float = 5.0) -> bool:
+        """Wait until every published event has been handled. For tests and shutdown."""
+        deadline = time.monotonic() + timeout
+        while self._queue.unfinished_tasks:
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.005)
+        return True
+
+    def close(self) -> None:
+        """Stop the worker after it finishes queued events."""
+        with self._lock:
+            self._closed = True
+            thread = self._thread
+        if thread is not None:
+            self._queue.put(None)
+            thread.join(timeout=5)
 
 
 def get_publisher(request: Request) -> Handler:

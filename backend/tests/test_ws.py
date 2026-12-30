@@ -421,9 +421,99 @@ def test_in_memory_broker_fans_out_and_isolates_handlers():
     unsubscribe_good = broker.subscribe(got.append)
     event = Event(type="post.deleted", post_id=1, author_id=2)
     broker.publish(event)
+    assert broker.flush()
     assert got == [event]
     unsubscribe_good()
     unsubscribe_good()  # twice is harmless
     unsubscribe_bad()
     broker.publish(event)
+    assert broker.flush()
     assert got == [event]
+    broker.close()
+
+
+def test_broker_publish_does_not_wait_for_handlers_and_keeps_order():
+    import threading as _t
+    import time as _time
+
+    broker = InMemoryBroker()
+    release = _t.Event()
+    got: list[int] = []
+
+    def slow(ev):
+        release.wait(5)
+        got.append(ev.post_id)
+
+    broker.subscribe(slow)
+    start = _time.monotonic()
+    for i in range(1, 51):
+        broker.publish(Event(type="post.deleted", post_id=i, author_id=1))
+    assert _time.monotonic() - start < 0.5  # publish only queues
+    release.set()
+    assert broker.flush()
+    assert got == list(range(1, 51))
+    broker.close()
+    broker.publish(Event(type="post.deleted", post_id=99, author_id=1))  # ignored after close
+    assert got == list(range(1, 51))
+
+
+def test_broker_full_queue_drops_instead_of_blocking(caplog):
+    import threading as _t
+
+    broker = InMemoryBroker(max_pending=2)
+    release = _t.Event()
+    broker.subscribe(lambda ev: release.wait(5))
+    for i in range(10):
+        broker.publish(Event(type="post.deleted", post_id=i, author_id=1))
+    assert any("live queue full" in r.message for r in caplog.records)
+    release.set()
+    assert broker.flush()
+    broker.close()
+
+
+def test_flush_times_out_when_stuck():
+    import threading as _t
+
+    broker = InMemoryBroker()
+    release = _t.Event()
+    broker.subscribe(lambda ev: release.wait(5))
+    broker.publish(Event(type="post.deleted", post_id=1, author_id=1))
+    assert broker.flush(timeout=0.05) is False
+    release.set()
+    assert broker.flush()
+    broker.close()
+
+
+def test_concurrent_posts_with_open_socket_dont_exhaust_db_pool(tmp_path):
+    """Regression (B6 review): with a file DB and a real pool, 30 parallel posts while a socket is open
+    must all succeed quickly; publishing used to need a second DB connection inside the request."""
+    import concurrent.futures as cf
+    import time as _time
+
+    from fastapi.testclient import TestClient
+    from stride_api.config import Settings
+    from stride_api.main import create_app
+    from conftest import TEST_SECRET
+
+    app = create_app(Settings(secret_key=TEST_SECRET, database_url=f"sqlite:///{tmp_path}/pool.db"))
+    with TestClient(app) as c:
+        for name in ("poola", "poolb"):
+            c.post("/auth/register", json={"username": name, "email": f"{name}@example.com", "password": "password123"})
+        ta = c.post("/auth/login", data={"username": "poola", "password": "password123"}).json()["access_token"]
+        tb = c.post("/auth/login", data={"username": "poolb", "password": "password123"}).json()["access_token"]
+        ha, hb = {"Authorization": f"Bearer {ta}"}, {"Authorization": f"Bearer {tb}"}
+        c.post("/friends/requests", json={"username": "poolb"}, headers=ha)
+        c.post("/friends/requests/poola/accept", headers=hb)
+        with c.websocket_connect("/ws") as ws:
+            ws.send_json({"type": "auth", "token": tb})
+            assert ws.receive_json()["type"] == "ready"
+            start = _time.monotonic()
+            with cf.ThreadPoolExecutor(max_workers=30) as pool:
+                codes = list(pool.map(lambda i: c.post("/posts", json={"text": f"p{i}"}, headers=ha).status_code, range(30)))
+            elapsed = _time.monotonic() - start
+            assert codes == [201] * 30
+            assert elapsed < 10
+            assert app.state.broker.flush()
+            got = [ws.receive_json() for _ in range(30)]
+            assert [m["type"] for m in got] == ["post.created"] * 30
+            assert len({m["post"]["id"] for m in got}) == 30

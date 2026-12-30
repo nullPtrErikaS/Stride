@@ -25,6 +25,9 @@ def create_app(
     async def lifespan(app: FastAPI):
         create_tables(engine)
         yield
+        close = getattr(app.state.broker, "close", None)
+        if close is not None:
+            close()
         engine.dispose()
 
     app = FastAPI(title="Stride API", version="0.1.0", lifespan=lifespan)
