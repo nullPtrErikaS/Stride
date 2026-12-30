@@ -54,7 +54,7 @@ export function FeedView() {
           <div className="flex items-center gap-3">
             <StreakBadge streak={user.streak} />
             <div className="leading-tight">
-              <p className="text-sm font-semibold">day streak</p>
+              <p aria-hidden="true" className="text-sm font-semibold">day streak</p>
               <p className="text-xs text-muted">Longest {user.streak.longest}</p>
             </div>
           </div>
