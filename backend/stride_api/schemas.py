@@ -71,7 +71,7 @@ class UserSearchItem(UserPublic):
 
 class ProfileOut(UserPublic):
     relationship: Relationship
-    streak: StreakOut
+    streak: StreakOut | None  # only for yourself and accepted friends (last_date would show strangers when you post)
     friend_streak: StreakOut | None  # only when the viewer and this user are accepted friends
 
 

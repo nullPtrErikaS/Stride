@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlmodel import col, func, or_, select
 
@@ -68,7 +69,8 @@ def profile(username: str, me: CurrentUser, session: SessionDep, clock: ClockDep
             fstreak = friend_streak_out(me, user, post_dates(session, [me.id, user.id]), now)
     return ProfileOut(
         id=user.id, username=user.username, display_name=user.display_name, relationship=relationship,
-        streak=user_streak(session, user, now), friend_streak=fstreak,
+        streak=user_streak(session, user, now) if relationship in ("self", "friends") else None,
+        friend_streak=fstreak,
     )
 
 
@@ -119,7 +121,12 @@ def accept_request(username: str, me: CurrentUser, session: SessionDep, clock: C
     now = clock()
     row.status, row.responded_at = ACCEPTED, to_db(now)
     session.add(row)
-    session.commit()
+    try:
+        session.commit()
+    except StaleDataError:
+        # The request was cancelled or declined while we were accepting it.
+        session.rollback()
+        raise _NO_REQUEST from None
     session.refresh(row)
     dates = post_dates(session, [me.id, other.id])
     return FriendOut(user=public(other), since=row.responded_at, friend_streak=friend_streak_out(me, other, dates, now))
