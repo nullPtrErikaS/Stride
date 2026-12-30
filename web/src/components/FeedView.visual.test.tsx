@@ -193,7 +193,7 @@ describe("milestone moment", () => {
 });
 
 describe("post actions", () => {
-  it("keep one width: a count slot is always there, and others' posts keep an empty ⋯ slot", async () => {
+  it("keep the cheer in one place: a count slot is always there, and ⋯ (my posts only) sits before it", async () => {
     mockApi({
       "GET /feed": () =>
         json(200, {
@@ -206,9 +206,10 @@ describe("post actions", () => {
     const clusters = screen.getAllByTestId("post-actions");
     expect(clusters).toHaveLength(3);
     for (const c of clusters) {
-      expect(c.children).toHaveLength(2); // cheer, then ⋯ (or its placeholder)
+      expect(c.lastElementChild).toHaveAttribute("aria-pressed"); // the cheer always ends the row
       expect(within(c).getByTestId("cheer-count").className).toContain("w-[2.5ch]");
     }
+    expect(clusters.map((c) => c.children.length)).toEqual([2, 1, 1]);
     expect(within(clusters[0]!).getByRole("button", { name: "Post options" }).className).toContain("group-focus-within/post:opacity-100");
     expect(within(clusters[1]!).queryByRole("button", { name: "Post options" })).not.toBeInTheDocument();
     expect(within(clusters[1]!).getByTestId("cheer-count")).toHaveTextContent("12");

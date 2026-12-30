@@ -200,7 +200,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
 function BrandPanel() {
   const rows = [
     { name: "Jonas", seed: "demo_jonas", text: "Wrote 800 words before work", cheers: 3 },
-    { name: "Lena", seed: "demo_lena", text: "Played the nocturne through without stopping", cheers: 5 },
+    { name: "Lena", seed: "demo_lena", text: "Played the nocturne, no stops", cheers: 5 },
   ];
   return (
     <aside

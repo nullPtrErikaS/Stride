@@ -91,22 +91,11 @@ export function PostCard({
                 {showAuthor ? postTime(post.created_at, tz, now) : postStamp(post.created_at, tz, now)}
               </time>
             )}
-            {badge ? (
-              <span
-                data-testid="milestone-chip"
-                className={cx(
-                  "relative ml-1 inline-flex shrink-0 items-center gap-1 self-center overflow-hidden rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-accent-strong ring-1 ring-accent/25",
-                  celebrate && "milestone-shine",
-                )}
-              >
-                <FlameIcon size={13} className={celebrate ? "origin-bottom animate-flame-grow" : undefined} />
-                {badge}
-              </span>
-            ) : null}
-            {/* The action cluster ends the meta line at a fixed width (cheer, a reserved count slot, then ⋯ or
-                an empty slot of the same size), so icons line up from card to card whatever the counts.
-                Negative margins keep the 44px targets from growing the row. */}
+            {/* The actions end the meta line: ⋯ (my posts), then the cheer with a reserved count slot, so the cheer
+                sits at the same spot on every card whatever the count. Negative margins keep the 44px targets
+                from growing the row. */}
             <span data-testid="post-actions" className="-my-3 -mr-2 ml-auto flex shrink-0 items-center self-center">
+              {mine && !pending ? menu.trigger : null}
               <button
                 type="button"
                 aria-pressed={cheered}
@@ -137,10 +126,21 @@ export function PostCard({
                   {post.cheer_count > 0 ? post.cheer_count : ""}
                 </span>
               </button>
-              {mine && !pending ? menu.trigger : <span aria-hidden="true" className="inline-block w-11" />}
             </span>
           </header>
           <p className="mt-1 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>
+          {badge ? (
+            <span
+              data-testid="milestone-chip"
+              className={cx(
+                "relative mt-2 inline-flex items-center gap-1 overflow-hidden rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-accent-strong ring-1 ring-accent/25",
+                celebrate && "milestone-shine",
+              )}
+            >
+              <FlameIcon size={13} className={celebrate ? "origin-bottom animate-flame-grow" : undefined} />
+              {badge}
+            </span>
+          ) : null}
         </div>
       </div>
       {menu.panel ? <div className="mt-2">{menu.panel}</div> : null}
