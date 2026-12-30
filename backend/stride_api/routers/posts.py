@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, delete, select
 
 from ..deps import ClockDep, CurrentUser, SessionDep
@@ -73,7 +74,11 @@ def cheer(post_id: int, me: CurrentUser, session: SessionDep, clock: ClockDep) -
     existing = session.exec(select(Cheer).where(Cheer.post_id == post.id, Cheer.user_id == me.id)).first()
     if existing is None:
         session.add(Cheer(post_id=post.id, user_id=me.id, created_at=to_db(clock())))
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()  # a parallel request cheered first; cheering is idempotent
+        session.refresh(post)
     return posts_out(session, [post], me.id)[0]
 
 

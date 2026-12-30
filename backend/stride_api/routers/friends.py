@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from sqlalchemy.exc import IntegrityError
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlmodel import col, func, or_, select
 
@@ -92,7 +93,12 @@ def send_request(
         low, high = pair(me.id, other.id)
         row = Friendship(user_low=low, user_high=high, requester_id=me.id, status=PENDING, created_at=now)
     session.add(row)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # A crossed or doubled request landed first.
+        session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Request already exists") from None
     session.refresh(row)
     return FriendRequestOut(user=public(other), status=row.status, created_at=row.created_at)
 

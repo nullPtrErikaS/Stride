@@ -238,3 +238,33 @@ def test_cheer_after_unfriend_is_404(client, make_user):
     assert client.post(f"/posts/{p['id']}/cheer", headers=b).status_code == 200
     assert client.delete("/friends/aaa", headers=b).status_code == 204
     assert client.post(f"/posts/{p['id']}/cheer", headers=b).status_code == 404
+
+
+def test_cheer_race_is_idempotent(client, app, make_user, monkeypatch):
+    """A cheer that loses a unique-constraint race still returns 200 with one cheer."""
+    from datetime import UTC, datetime
+    from sqlmodel import Session
+    from stride_api.models import Cheer
+    from stride_api.routers import posts as posts_router
+
+    author, ha = make_user("racea")
+    fan, hf = make_user("racef")
+    client.post("/friends/requests", json={"username": "racea"}, headers=hf)
+    client.post("/friends/requests/racef/accept", headers=ha)
+    pid = client.post("/posts", json={"text": "ran"}, headers=ha).json()["id"]
+    real_select = posts_router.select
+    calls = {"n": 0}
+
+    def select_then_sneak(*a, **k):
+        q = real_select(*a, **k)
+        if a and a[0] is Cheer and calls["n"] == 0:
+            calls["n"] += 1
+            with Session(app.state.engine) as s:
+                s.add(Cheer(post_id=pid, user_id=fan["id"], created_at=datetime.now(UTC)))
+                s.commit()
+        return q
+
+    monkeypatch.setattr(posts_router, "select", select_then_sneak)
+    r = client.post(f"/posts/{pid}/cheer", headers=hf)
+    assert r.status_code == 200
+    assert r.json()["cheer_count"] == 1 and r.json()["cheered_by_me"] is True
