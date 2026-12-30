@@ -16,3 +16,6 @@ coverage/
 team/LOCK.d/
 .deps/
 *.tsbuildinfo
+
+.venv/
+venv/

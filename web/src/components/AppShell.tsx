@@ -115,7 +115,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SessionContext.Provider value={session}>
       <div className="min-h-dvh pb-24 sm:pb-12">
         <TopBar username={session.user.username} onLogOut={logOut} />
-        <main id="main" className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6 sm:pt-10">
+        {/* Keyed on the user so a different account in this tab gets fresh pages and a fresh live socket. */}
+        <main key={session.user.id} id="main" className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6 sm:pt-10">
           {children}
         </main>
         <BottomNav username={session.user.username} />
