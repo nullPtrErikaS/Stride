@@ -6,6 +6,11 @@ import { EMPTY_FEED, feedReducer } from "./feed";
 
 export type PageLoader = (cursor: string | null, signal?: AbortSignal) => Promise<PostPage>;
 
+export type PostListOptions = {
+  /** Called after one of my posts is deleted (or found already gone), e.g. to re-read my streak. */
+  onRemoved?: (post: Post) => void;
+};
+
 type Status = { kind: "loading" } | { kind: "ready" } | { kind: "error"; error: ApiError };
 
 function asApiError(error: unknown, fallback: string): ApiError {
@@ -16,7 +21,7 @@ function asApiError(error: unknown, fallback: string): ApiError {
  * A paged, live-updatable list of posts (feed or a profile). It loads once on mount; to show a
  * different list, remount the component (give it a React `key`). Cheers are optimistic and roll back on error.
  */
-export function usePostList(load: PageLoader) {
+export function usePostList(load: PageLoader, options: PostListOptions = {}) {
   const [state, dispatch] = useReducer(feedReducer, EMPTY_FEED);
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -24,11 +29,13 @@ export function usePostList(load: PageLoader) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const loadRef = useRef(load);
+  const onRemovedRef = useRef(options.onRemoved);
   const cheering = useRef(new Set<number>());
 
   useEffect(() => {
     loadRef.current = load;
-  }, [load]);
+    onRemovedRef.current = options.onRemoved;
+  }, [load, options.onRemoved]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,9 +95,11 @@ export function usePostList(load: PageLoader) {
     try {
       await deletePost(post.id);
       dispatch({ type: "remove", id: post.id });
+      onRemovedRef.current?.(post);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         dispatch({ type: "remove", id: post.id }); // already gone
+        onRemovedRef.current?.(post);
         return;
       }
       setActionError(asApiError(error, "Couldn't delete that post.").detail);

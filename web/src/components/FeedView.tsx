@@ -14,8 +14,10 @@ import { ButtonLink, SectionLabel, cx } from "./ui";
 const loadFeed = (cursor: string | null, signal?: AbortSignal) => getFeed({ cursor, signal });
 
 export function FeedView() {
-  const { user, setUser } = useSession();
-  const list = usePostList(loadFeed);
+  const { user, setUser, refreshUser } = useSession();
+  // Deleting today's post can end today's streak, so re-read it from the server.
+  const onRemoved = useCallback(() => void refreshUser(), [refreshUser]);
+  const list = usePostList(loadFeed, { onRemoved });
   const tempId = useRef(-1);
   const { dispatch } = list;
   const today = todayIn(user.tz);
@@ -35,8 +37,7 @@ export function FeedView() {
       dispatch({ type: "upsert", post: temp });
       try {
         const saved = await createPost(text);
-        dispatch({ type: "remove", id: temp.id });
-        dispatch({ type: "upsert", post: saved });
+        dispatch({ type: "settle", tempId: temp.id, post: saved });
         setUser((u) => ({ ...u, streak: streakAfterPost(u.streak, saved.local_date) }));
       } catch (error) {
         dispatch({ type: "remove", id: temp.id });
@@ -71,11 +72,12 @@ export function FeedView() {
       </section>
 
       <section aria-labelledby="feed-label" className="flex flex-col gap-3">
-        <SectionLabel id="feed-label">From you and your friends</SectionLabel>
+        <SectionLabel id="feed-label" tabIndex={-1}>From you and your friends</SectionLabel>
         <PostList
           list={list}
           viewerId={user.id}
           label="Posts"
+          headingId="feed-label"
           empty={
             <div className="rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
               <span className="mx-auto grid size-12 place-items-center rounded-full bg-sunken text-muted">

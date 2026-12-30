@@ -116,6 +116,26 @@ describe("ProfileView", () => {
     expect(screen.queryByRole("button", { name: /friend/i })).not.toBeInTheDocument();
   });
 
+  it("re-reads my streak and profile after I delete my own post", async () => {
+    const self = (current: number) => ({ id: 1, username: "maya", display_name: "Maya", relationship: "self", streak: streak(current, 3, current > 0), friend_streak: null });
+    const api = mockApi({
+      "GET /users/maya": [() => json(200, self(2)), () => json(200, self(0))],
+      "GET /users/maya/posts": () => json(200, { items: [makePost({ id: 6, text: "Mine", author: { id: 1, username: "maya", display_name: "Maya" } })], next_cursor: null }),
+      "DELETE /posts/6": () => json(204),
+      "GET /me": () => json(200, makeUser()),
+    });
+    renderProfile("maya");
+    const u = userEvent.setup();
+    expect(await screen.findByText("Mine")).toBeInTheDocument();
+    expect(screen.getByText("2 day streak")).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await u.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("0 day streak")).toBeInTheDocument();
+    expect(api.calls("GET /me")).toHaveLength(1);
+    expect(api.calls("GET /users/maya")).toHaveLength(2);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Your posts" })).toHaveFocus());
+  });
+
   it("says when no one has that username, and offers Retry on other errors", async () => {
     mockApi({ "GET /users/ghost": () => json(404, { detail: "User not found" }) });
     renderProfile("ghost");

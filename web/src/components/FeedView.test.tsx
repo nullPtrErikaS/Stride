@@ -238,4 +238,53 @@ describe("delete", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/went wrong/i);
     expect(screen.getByText("Mine")).toBeInTheDocument();
   });
+
+  it("re-reads my streak after I delete my post (today's post gone, streak back to 0)", async () => {
+    const posted = makeUser({ streak: streak(1, 9, true, today) });
+    const api = mockApi({
+      "GET /feed": () => json(200, { items: [mine({ id: 4, text: "Mine", created_at: new Date().toISOString(), local_date: today })], next_cursor: null }),
+      "DELETE /posts/4": () => json(204),
+      "GET /me": () => json(200, makeUser({ streak: streak(0, 9, false, null) })),
+    });
+    renderFeed(posted);
+    const u = userEvent.setup();
+    await screen.findByText("Mine");
+    expect(screen.getByTestId("streak-note")).toHaveTextContent("Today's in. Your streak is safe.");
+    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await u.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.getByTestId("streak-note")).toHaveTextContent("Post today to start a new streak"));
+    expect(api.calls("GET /me")).toHaveLength(1);
+  });
+
+  it("does not re-read the streak when delete fails", async () => {
+    const api = mockApi({ "GET /feed": () => json(200, { items: [mine({ id: 4, text: "Mine" })], next_cursor: null }), "DELETE /posts/4": () => json(500, {}) });
+    renderFeed();
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole("button", { name: "Delete post" }));
+    await u.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByRole("alert");
+    expect(api.calls("GET /me")).toHaveLength(0);
+  });
+
+  it("moves focus to the next post after a delete, or to the list heading when none is left", async () => {
+    mockApi({
+      "GET /feed": () =>
+        json(200, { items: [mine({ id: 4, text: "First", created_at: "2026-12-30T12:00:00Z" }), mine({ id: 3, text: "Second", created_at: "2026-12-30T11:00:00Z" })], next_cursor: null }),
+      "DELETE /posts/4": () => json(204),
+      "DELETE /posts/3": () => json(204),
+      "GET /me": () => json(200, makeUser()),
+    });
+    renderFeed();
+    const u = userEvent.setup();
+    await screen.findByText("First");
+    await u.click(screen.getAllByRole("button", { name: "Delete post" })[0]!);
+    await u.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("First")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("article")).toHaveFocus());
+    expect(within(screen.getByRole("article")).getByText("Second")).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await u.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByText("Your feed is quiet");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "From you and your friends" })).toHaveFocus());
+  });
 });

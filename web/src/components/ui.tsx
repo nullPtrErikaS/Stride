@@ -126,9 +126,9 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
 }
 
 /** Small uppercase label above a group. */
-export function SectionLabel({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+export function SectionLabel({ children, id, className, tabIndex }: { children: ReactNode; id?: string; className?: string; tabIndex?: number }) {
   return (
-    <h2 id={id} className={cx("px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted", className)}>
+    <h2 id={id} tabIndex={tabIndex} className={cx("px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted", className)}>
       {children}
     </h2>
   );

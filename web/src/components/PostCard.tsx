@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Post } from "@/lib/api";
+import { isTemp } from "@/lib/feed";
 import { fullTime, relativeTime } from "@/lib/time";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheerIcon, TrashIcon } from "./icons";
 import { Avatar, cx } from "./ui";
 
 /** Optimistic posts carry negative ids until the server answers. */
-export const isPending = (post: Post) => post.id < 0;
+export const isPending = isTemp;
 
 export function PostCard({
-  post, now, mine, onCheer, onDelete,
+  id, post, now, mine, onCheer, onDelete,
 }: {
+  /** DOM id of the article, so a list can move focus to it (it takes focus with tabIndex -1). */
+  id?: string;
   post: Post;
   now: number;
   mine: boolean;
@@ -27,8 +30,10 @@ export function PostCard({
 
   return (
     <article
+      id={id}
+      tabIndex={id ? -1 : undefined}
       aria-busy={pending || undefined}
-      className={cx("flex gap-3 px-4 py-4 sm:px-5", pending && "opacity-60")}
+      className={cx("flex gap-3 px-4 py-4 focus-visible:-outline-offset-2 sm:px-5", pending && "opacity-60")}
     >
       <Link href={profile} tabIndex={-1} className="mt-0.5 rounded-full" aria-hidden="true">
         <Avatar name={post.author.display_name} />

@@ -20,7 +20,7 @@ type State =
   | { status: "ready"; profile: Profile };
 
 export function ProfileView({ username }: { username: string }) {
-  const { user } = useSession();
+  const { user, refreshUser } = useSession();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -37,6 +37,11 @@ export function ProfileView({ username }: { username: string }) {
   }, [username, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  // Deleting my own post can change my streak: re-read it for the header and for this profile.
+  const onOwnPostRemoved = useCallback(() => {
+    void refreshUser();
+    reload();
+  }, [refreshUser, reload]);
 
   if (state.status === "loading") return <Loading label="Loading profile…" />;
   if (state.status === "error") {
@@ -93,9 +98,14 @@ export function ProfileView({ username }: { username: string }) {
       </section>
 
       <section aria-labelledby="posts-label" className="flex flex-col gap-3">
-        <SectionLabel id="posts-label">{profile.relationship === "self" ? "Your posts" : "Posts"}</SectionLabel>
+        <SectionLabel id="posts-label" tabIndex={-1}>{profile.relationship === "self" ? "Your posts" : "Posts"}</SectionLabel>
         {canSeePosts ? (
-          <ProfilePosts key={`${profile.username}:${profile.relationship}`} profile={profile} viewerId={user.id} />
+          <ProfilePosts
+            key={`${profile.username}:${profile.relationship}`}
+            profile={profile}
+            viewerId={user.id}
+            onRemoved={profile.relationship === "self" ? onOwnPostRemoved : undefined}
+          />
         ) : (
           <LockedPosts name={profile.display_name} />
         )}
@@ -130,18 +140,19 @@ function LockedPosts({ name }: { name: string }) {
   );
 }
 
-function ProfilePosts({ profile, viewerId }: { profile: Profile; viewerId: number }) {
+function ProfilePosts({ profile, viewerId, onRemoved }: { profile: Profile; viewerId: number; onRemoved?: () => void }) {
   const load = useCallback(
     (cursor: string | null, signal?: AbortSignal) => getUserPosts(profile.username, { cursor, signal }),
     [profile.username],
   );
-  const list = usePostList(load);
+  const list = usePostList(load, { onRemoved });
   if (list.status.kind === "error" && list.status.error.status === 404) return <LockedPosts name={profile.display_name} />;
   return (
     <PostList
       list={list}
       viewerId={viewerId}
       label={`Posts by ${profile.display_name}`}
+      headingId="posts-label"
       empty={
         <p className="rounded-2xl border border-dashed border-line-strong px-6 py-8 text-center text-sm text-muted">
           {profile.relationship === "self" ? "You haven't posted yet. Your wins will show up here." : `${profile.display_name} hasn't posted yet.`}

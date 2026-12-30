@@ -20,7 +20,14 @@ export type FeedAction =
   | { type: "page"; page: PostPage; replace?: boolean }
   | { type: "upsert"; post: Post }
   | { type: "remove"; id: number }
-  | { type: "cheer"; id: number; cheered: boolean; count?: number }
+  /** `cheered` may be left out for a count-only update (a live event), keeping my own flag. */
+  | { type: "cheer"; id: number; cheered?: boolean; count?: number }
+  /** The POST answer for an optimistic post: swap the temp copy for the saved one. */
+  | { type: "settle"; tempId: number; post: Post }
+  /** A post.created event from the live feed. */
+  | { type: "live"; post: Post; viewerId: number }
+  /** Posts fetched to catch up (e.g. after reconnecting); the cursor stays as it is. */
+  | { type: "merge"; posts: readonly Post[] }
   | { type: "reset" };
 
 function instant(post: Post): number {
@@ -54,18 +61,43 @@ export function removePost(items: readonly Post[], id: number): readonly Post[] 
 /**
  * Set whether I cheered a post. With no `count`, the count moves by one when the flag flips
  * (the optimistic case); with a `count`, that number is used as-is (the server's answer).
+ * With no `cheered`, my own flag is kept and only the count changes (a live update).
  */
-export function setCheer(items: readonly Post[], id: number, cheered: boolean, count?: number): readonly Post[] {
+export function setCheer(items: readonly Post[], id: number, cheered: boolean | undefined, count?: number): readonly Post[] {
   let changed = false;
   const next = items.map((p) => {
     if (p.id !== id) return p;
-    const flips = p.cheered_by_me !== cheered;
+    const flag = cheered ?? p.cheered_by_me;
+    const flips = p.cheered_by_me !== flag;
     const cheer_count = count ?? (flips ? Math.max(0, p.cheer_count + (cheered ? 1 : -1)) : p.cheer_count);
     if (!flips && cheer_count === p.cheer_count) return p;
     changed = true;
-    return { ...p, cheered_by_me: cheered, cheer_count };
+    return { ...p, cheered_by_me: flag, cheer_count };
   });
   return changed ? next : items;
+}
+
+/** Optimistic posts carry negative ids until the server answers. */
+export const isTemp = (post: Post) => post.id < 0;
+
+/** Replace the optimistic post `tempId` with the saved post (which may already be in the list). */
+export function settlePost(items: readonly Post[], tempId: number, post: Post): readonly Post[] {
+  return upsertPost(removePost(items, tempId), post);
+}
+
+/**
+ * Add a post that arrived over the live feed. If it is mine and a pending post of mine with the same
+ * text is still waiting on its POST, the live copy takes that one's place, so it never shows twice.
+ */
+export function upsertLivePost(items: readonly Post[], post: Post, viewerId: number): readonly Post[] {
+  if (post.author.id === viewerId && !items.some((p) => p.id === post.id)) {
+    // Oldest pending match first: optimistic ids count down, so the largest temp id is the oldest.
+    const temp = items
+      .filter((p) => isTemp(p) && p.author.id === viewerId && p.text === post.text)
+      .reduce<Post | null>((best, p) => (best === null || p.id > best.id ? p : best), null);
+    if (temp) return settlePost(items, temp.id, post);
+  }
+  return upsertPost(items, post);
 }
 
 /** Add a page from the API (or replace everything with it, for a refresh). */
@@ -87,6 +119,12 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       return withItems(state, removePost(state.items, action.id));
     case "cheer":
       return withItems(state, setCheer(state.items, action.id, action.cheered, action.count));
+    case "settle":
+      return withItems(state, settlePost(state.items, action.tempId, action.post));
+    case "live":
+      return withItems(state, upsertLivePost(state.items, action.post, action.viewerId));
+    case "merge":
+      return withItems(state, upsertPosts(state.items, action.posts));
     case "reset":
       return EMPTY_FEED;
   }

@@ -1,15 +1,42 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import type { Post } from "@/lib/api";
 import type { PostList as PostListModel } from "@/lib/use-post-list";
 import { useNow } from "@/lib/use-now";
 import { PostCard } from "./PostCard";
 import { Button, ErrorPanel, Loading, Spinner } from "./ui";
 
-/** Renders a usePostList model: loading, error, empty, the posts and "Load more". */
-export function PostList({ list, viewerId, empty, label }: { list: PostListModel; viewerId: number; empty: ReactNode; label: string }) {
+/**
+ * Renders a usePostList model: loading, error, empty, the posts and "Load more".
+ * After a delete, focus moves to the next post, or to the element `headingId` names (give it tabIndex -1)
+ * when there is no next post, so keyboard and screen reader users aren't dropped on <body>.
+ */
+export function PostList({
+  list, viewerId, empty, label, headingId,
+}: { list: PostListModel; viewerId: number; empty: ReactNode; label: string; headingId?: string }) {
   const now = useNow();
-  const { state, status } = list;
+  const { state, status, remove } = list;
+  const prefix = useId();
+  // Where focus goes once the deleted post has left the list: a post id, or null for the heading.
+  const [focusNext, setFocusNext] = useState<{ id: number | null } | null>(null);
+
+  const onDelete = useCallback(
+    async (post: Post) => {
+      const index = state.items.findIndex((p) => p.id === post.id);
+      const next = index >= 0 ? state.items[index + 1] : undefined;
+      await remove(post);
+      setFocusNext({ id: next?.id ?? null });
+    },
+    [remove, state.items],
+  );
+
+  useEffect(() => {
+    if (!focusNext) return;
+    const target = (focusNext.id !== null && document.getElementById(`${prefix}-post-${focusNext.id}`)) || (headingId ? document.getElementById(headingId) : null);
+    target?.focus();
+    setFocusNext(null);
+  }, [focusNext, prefix, headingId, state.items]);
 
   if (status.kind === "loading" && state.items.length === 0) {
     return (
@@ -45,7 +72,7 @@ export function PostList({ list, viewerId, empty, label }: { list: PostListModel
       <ul aria-label={label} className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
         {state.items.map((post) => (
           <li key={post.id} className="animate-rise">
-            <PostCard post={post} now={now} mine={post.author.id === viewerId} onCheer={list.toggleCheer} onDelete={list.remove} />
+            <PostCard id={`${prefix}-post-${post.id}`} post={post} now={now} mine={post.author.id === viewerId} onCheer={list.toggleCheer} onDelete={onDelete} />
           </li>
         ))}
       </ul>
