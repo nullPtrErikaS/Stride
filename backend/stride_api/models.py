@@ -24,6 +24,7 @@ class Friendship(SQLModel, table=True):
     __table_args__ = (
         UniqueConstraint("user_low", "user_high", name="uq_friend_pair"),
         CheckConstraint("user_low < user_high", name="ck_friend_order"),
+        CheckConstraint("status IN ('pending', 'accepted')", name="ck_friend_status"),
     )
     id: int | None = Field(default=None, primary_key=True)
     user_low: int = Field(foreign_key="user.id", index=True)

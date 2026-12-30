@@ -136,3 +136,33 @@ def test_patch_me(client, make_user):
 
 def test_patch_me_requires_auth(client):
     assert client.patch("/me", json={"display_name": "x"}).status_code == 401
+
+
+def test_register_race_returns_409(client, app, monkeypatch):
+    """Simulate a second sign-up that passes the pre-check but loses at commit."""
+    from sqlmodel import Session
+    from stride_api.models import User
+    from stride_api.routers import auth as auth_router
+    from stride_api.security import hash_password
+    from datetime import UTC, datetime
+
+    real_hash = auth_router.hash_password
+
+    def hash_then_sneak_in(pw):
+        with Session(app.state.engine) as s:
+            s.add(User(username="racer", email="racer@example.com", display_name="r",
+                       password_hash=hash_password("x" * 10), tz="UTC", created_at=datetime.now(UTC)))
+            s.commit()
+        return real_hash(pw)
+
+    monkeypatch.setattr(auth_router, "hash_password", hash_then_sneak_in)
+    r = client.post("/auth/register", json={"username": "racer", "email": "racer@example.com", "password": "password123"})
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Username or email already in use"
+
+
+def test_token_issued_by_future_clock_accepted(client, make_user, clock):
+    from datetime import UTC, datetime
+    clock.set(datetime(2031, 1, 1, tzinfo=UTC))
+    _, h = make_user("futurist")
+    assert client.get("/me", headers=h).status_code == 200
