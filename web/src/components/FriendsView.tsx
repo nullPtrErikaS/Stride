@@ -55,17 +55,10 @@ export function SearchAction({ relationship, busy, onAdd, onAccept }: { relation
   }
 }
 
-/** The shared streak, the row's main element: flame and days, or an invitation to start one. */
+/** The shared streak, the row's main element: flame and days (and the best run). Nothing when there is none. */
 function SharedStreak({ friend }: { friend: Friend }) {
   const { current, longest, alive } = friend.friend_streak;
-  if (!alive || current === 0) {
-    return (
-      <span className="whitespace-nowrap text-right text-xs font-medium text-muted">
-        <span className="sr-only">0 day friend streak. </span>
-        Start a streak together
-      </span>
-    );
-  }
+  if (!alive || current === 0) return null;
   return (
     <span className="flex flex-col items-end leading-none">
       <span className="flex items-center gap-1">
@@ -76,6 +69,19 @@ function SharedStreak({ friend }: { friend: Friend }) {
         </span>
       </span>
       <span className="mt-1 text-[11px] font-medium text-muted">Best {longest}</span>
+    </span>
+  );
+}
+
+/** Under the name when there's no shared streak: the same invitation the rail and profile use. */
+function StartTogether({ friend }: { friend: Friend }) {
+  const { current, alive } = friend.friend_streak;
+  if (alive && current > 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+      <span className="sr-only">0 day friend streak. </span>
+      <FlameIcon lit={false} size={14} />
+      Start a streak together
     </span>
   );
 }
@@ -95,7 +101,7 @@ function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => Promi
   });
   return (
     <>
-      <UserRow user={friend.user}>
+      <UserRow user={friend.user} below={<StartTogether friend={friend} />}>
         <SharedStreak friend={friend} />
         <span className="-mr-2">{menu.trigger}</span>
       </UserRow>

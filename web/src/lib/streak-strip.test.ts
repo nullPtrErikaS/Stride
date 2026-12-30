@@ -55,12 +55,11 @@ describe("weekStrip", () => {
 });
 
 describe("milestoneProgress", () => {
-  it("measures from the previous milestone to the next", () => {
+  it("measures from day 0 to the next milestone, so the bar agrees with 'N to go'", () => {
     expect(milestoneProgress(0)).toBe(0);
     expect(milestoneProgress(-3)).toBe(0);
-    expect(milestoneProgress(7)).toBe(0);
-    expect(milestoneProgress(14)).toBe(0);
-    expect(milestoneProgress(20)).toBeCloseTo(6 / 16);
+    expect(milestoneProgress(7)).toBeCloseTo(7 / 14);
+    expect(milestoneProgress(14)).toBeCloseTo(14 / 30);
     expect(milestoneProgress(3)).toBeCloseTo(3 / 7);
     expect(milestoneProgress(400)).toBeCloseTo(35 / 365);
   });

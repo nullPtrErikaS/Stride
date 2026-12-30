@@ -84,12 +84,14 @@ export function weekStrip(today: string, streak: Streak, postedDates: Iterable<s
   });
 }
 
-/** How far `days` is from the previous milestone (or 0) to the next one, 0..1. */
+/**
+ * How far along `days` is toward the next milestone, 0..1, counted from day 0 (so 14 of 30 is about
+ * half, matching "16 to go"). Past a year it counts within the current year.
+ */
 export function milestoneProgress(days: number): number {
   if (days <= 0) return 0;
   const next = nextMilestone(days);
-  const prev = [...MILESTONES].reverse().find((m) => m <= days) ?? 0;
-  const from = days > 365 ? Math.floor(days / 365) * 365 : prev;
+  const from = days > 365 ? Math.floor(days / 365) * 365 : 0;
   return (days - from) / (next - from);
 }
 

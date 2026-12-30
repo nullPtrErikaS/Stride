@@ -7,7 +7,16 @@ import { Avatar, cx } from "./ui";
  * Avatar, name (linking to the profile) and @username, with actions on the right.
  * `stackActions`: the actions get their own line under the name, so the name never truncates (request rows).
  */
-export function UserRow({ user, meta, children, stackActions = false }: { user: UserPublic; meta?: ReactNode; children?: ReactNode; stackActions?: boolean }) {
+export function UserRow({
+  user, meta, below, children, stackActions = false,
+}: {
+  user: UserPublic;
+  meta?: ReactNode;
+  /** An extra line under the @username (e.g. an invitation), so it never squeezes the name. */
+  below?: ReactNode;
+  children?: ReactNode;
+  stackActions?: boolean;
+}) {
   return (
     <div className={cx("flex min-h-16 items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5", stackActions && "flex-wrap")}>
       <Avatar name={user.display_name} seed={user.username} />
@@ -19,6 +28,7 @@ export function UserRow({ user, meta, children, stackActions = false }: { user: 
           @{user.username}
           {meta ? <> · {meta}</> : null}
         </p>
+        {below ? <div className="mt-0.5">{below}</div> : null}
       </div>
       {/* No shrink-0: when the actions grow (e.g. a remove confirmation) they wrap instead of overflowing the row. */}
       {children ? (
