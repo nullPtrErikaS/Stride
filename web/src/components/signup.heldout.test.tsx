@@ -37,7 +37,7 @@ describe("held-out: signup time zone after hydration", () => {
       hydrateRoot(container, <SignupForm />, { onRecoverableError: (e) => errors.push(e) });
     });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    const tz = container.querySelector<HTMLInputElement>('input[name="tz"]')!;
+    const tz = container.querySelector<HTMLSelectElement>('[name="tz"]')!;
     expect(tz.value).toBe("America/Chicago");
   });
 });

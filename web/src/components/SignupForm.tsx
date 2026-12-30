@@ -136,7 +136,6 @@ export function SignupForm() {
           </optgroup>
         ))}
       </SelectField>
-      <input type="hidden" name="tz" value={tz} />
       <Button type="submit" disabled={pending} className="mt-2 w-full">
         {pending ? "Creating your account…" : "Create account"}
       </Button>
