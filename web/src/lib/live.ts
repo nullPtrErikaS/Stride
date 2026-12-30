@@ -9,7 +9,7 @@
  * (1 s, 2 s, 4 s … capped at 30 s, with jitter); the attempt count resets once a socket is ready.
  */
 import type { Post } from "./api";
-import { clearToken, getToken } from "./auth";
+import { clearToken, getToken, subscribe } from "./auth";
 import { API_BASE_URL } from "./config";
 
 export type LiveEvent =
@@ -59,14 +59,30 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** Every field the UI reads from a post, checked so one malformed event can't crash the feed. */
+function isPost(value: unknown): value is Post {
+  if (!isObject(value) || !isObject(value.author)) return false;
+  const a = value.author;
+  return (
+    typeof value.id === "number" &&
+    typeof value.text === "string" &&
+    typeof value.created_at === "string" &&
+    !Number.isNaN(Date.parse(value.created_at)) &&
+    typeof value.local_date === "string" &&
+    typeof value.cheer_count === "number" &&
+    typeof value.cheered_by_me === "boolean" &&
+    typeof a.id === "number" &&
+    typeof a.username === "string" &&
+    typeof a.display_name === "string"
+  );
+}
+
 /** A server message as a LiveEvent, or null for anything else (ready/pong are handled separately). */
 export function parseEvent(data: unknown): LiveEvent | null {
   if (!isObject(data)) return null;
   switch (data.type) {
     case "post.created": {
-      const post = data.post;
-      if (!isObject(post) || typeof post.id !== "number" || !isObject(post.author) || typeof post.author.id !== "number") return null;
-      return { type: "post.created", post: post as unknown as Post };
+      return isPost(data.post) ? { type: "post.created", post: data.post } : null;
     }
     case "post.deleted":
       return typeof data.post_id === "number" ? { type: "post.deleted", post_id: data.post_id } : null;
@@ -110,6 +126,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   let stopped = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let sentToken: string | null = null;
 
   function setStatus(next: LiveStatus) {
     if (next === status) return;
@@ -127,10 +144,13 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
   }
 
-  /** Stop for good because we are signed out; clearing the token sends the app to /login. */
-  function signedOut() {
+  /**
+   * Stop for good because we are signed out; clearing the token sends the app to /login.
+   * Only clear it if it is still the token this socket used: a newer login must survive an old socket's 1008.
+   */
+  function signedOut(sent: string | null = null) {
     stop();
-    clearToken();
+    if (sent === null || readToken() === sent) clearToken();
   }
 
   function connect() {
@@ -149,6 +169,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       return;
     }
     socket = ws;
+    sentToken = token;
     ws.onopen = () => {
       // Auth goes in the first message, never in the URL.
       ws.send(JSON.stringify({ type: "auth", token }));
@@ -184,12 +205,40 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
       if (stopped) return;
       if (event.code === POLICY_VIOLATION) {
         // Missing, invalid or expired token: reconnecting can't help.
-        signedOut();
+        signedOut(token);
         return;
       }
       scheduleReconnect();
     };
   }
+
+  /** The stored token changed (log in as someone else, or a refreshed login): reconnect with it now. */
+  function onTokenChange() {
+    if (stopped || sentToken === null) return;
+    const now = readToken();
+    if (now === sentToken) return;
+    if (now === null) {
+      stop(); // signed out; the app redirects
+      return;
+    }
+    const old = socket;
+    socket = null;
+    if (pingTimer !== null) clearInterval(pingTimer);
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    pingTimer = retryTimer = null;
+    if (old) {
+      detach(old);
+      try {
+        old.close(1000, "token changed");
+      } catch {
+        // already closed
+      }
+    }
+    attempt = 0;
+    setStatus("connecting");
+    connect();
+  }
+  const unsubscribeToken = subscribe(onTokenChange);
 
   function scheduleReconnect() {
     if (stopped) return;
@@ -202,6 +251,7 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
   function stop() {
     if (stopped) return;
     stopped = true;
+    unsubscribeToken();
     clearTimers();
     const ws = socket;
     socket = null;
