@@ -262,6 +262,7 @@ def test_cheer_race_is_idempotent(client, app, make_user, monkeypatch):
             with Session(app.state.engine) as s:
                 s.add(Cheer(post_id=pid, user_id=fan["id"], created_at=datetime.now(UTC)))
                 s.commit()
+            return q.where(Cheer.id == -1)  # this request didn't see the parallel cheer
         return q
 
     monkeypatch.setattr(posts_router, "select", select_then_sneak)

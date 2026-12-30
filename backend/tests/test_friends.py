@@ -372,3 +372,25 @@ def test_list_friends(client, make_user, clock):
     assert by_name["beth"]["since"] == "2026-06-15T17:01:00Z"
     for f in friends:
         assert "email" not in f["user"]
+
+
+def test_friend_request_race_returns_409(client, app, make_user, monkeypatch):
+    from datetime import UTC, datetime
+    from sqlmodel import Session
+    from stride_api.models import Friendship
+    from stride_api.routers import friends as friends_router
+
+    a, ha = make_user("fra")
+    b, _ = make_user("frb")
+
+    def sneak(session, x, y):
+        with Session(app.state.engine) as s:
+            lo, hi = sorted((x, y))
+            s.add(Friendship(user_low=lo, user_high=hi, requester_id=x, status="pending", created_at=datetime.now(UTC)))
+            s.commit()
+        return None  # this request didn't see the parallel one
+
+    monkeypatch.setattr(friends_router, "friendship_between", sneak)
+    r = client.post("/friends/requests", json={"username": "frb"}, headers=ha)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Request already exists"
