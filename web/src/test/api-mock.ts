@@ -65,4 +65,4 @@ export function makePost(extra: Partial<Post> = {}): Post {
 }
 
 export const SAM = { id: 2, username: "sam", display_name: "Sam Lee" };
-export const JO = { id: 3, username: "jo", display_name: "Jo" };
+export const JO = { id: 3, username: "joan", display_name: "Joan" };

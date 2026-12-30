@@ -10,8 +10,8 @@ vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).
 beforeEach(() => setToken("tok", 3600));
 
 const NO_REQUESTS = { incoming: [], outgoing: [] };
-const AL = { id: 4, username: "al", display_name: "Al Rivera" };
-const BO = { id: 5, username: "bo", display_name: "Bo" };
+const AL = { id: 4, username: "alrivera", display_name: "Al Rivera" };
+const BO = { id: 5, username: "bobby", display_name: "Bobby" };
 const box = () => screen.getByLabelText("Find people");
 const row = (name: string) => screen.getByRole("link", { name }).closest("li")!;
 
@@ -63,21 +63,21 @@ describe("search", () => {
           { ...SAM, relationship: "friends" },
         ]),
       "POST /friends/requests": () => json(201, { user: AL, status: "pending", created_at: "2026-12-30T10:00:00Z" }),
-      "POST /friends/requests/jo/accept": () => json(200, { user: JO, since: "2026-12-30T10:00:00Z", friend_streak: streak() }),
+      "POST /friends/requests/joan/accept": () => json(200, { user: JO, since: "2026-12-30T10:00:00Z", friend_streak: streak() }),
     });
     render(<FriendsView />);
     const u = userEvent.setup();
     await u.type(box(), "a");
     await screen.findByRole("link", { name: "Al Rivera" });
-    expect(within(row("Bo")).getByRole("button", { name: "Requested" })).toBeDisabled();
+    expect(within(row("Bobby")).getByRole("button", { name: "Requested" })).toBeDisabled();
     expect(within(row("Sam Lee")).getByRole("button", { name: "Friends" })).toBeDisabled();
 
     await u.click(within(row("Al Rivera")).getByRole("button", { name: "Add" }));
     expect(await within(row("Al Rivera")).findByRole("button", { name: "Requested" })).toBeDisabled();
-    expect(JSON.parse(api.calls("POST /friends/requests")[0]![1]!.body as string)).toEqual({ username: "al" });
+    expect(JSON.parse(api.calls("POST /friends/requests")[0]![1]!.body as string)).toEqual({ username: "alrivera" });
 
-    await u.click(within(row("Jo")).getByRole("button", { name: "Accept" }));
-    expect(await within(row("Jo")).findByRole("button", { name: "Friends" })).toBeDisabled();
+    await u.click(within(row("Joan")).getByRole("button", { name: "Accept" }));
+    expect(await within(row("Joan")).findByRole("button", { name: "Friends" })).toBeDisabled();
     await waitFor(() => expect(api.calls("GET /friends").length).toBeGreaterThanOrEqual(3));
   });
 
@@ -96,9 +96,9 @@ describe("search", () => {
     await screen.findByRole("link", { name: "Al Rivera" });
     await u.click(within(row("Al Rivera")).getByRole("button", { name: "Add" }));
     expect(await within(row("Al Rivera")).findByRole("button", { name: "Friends" })).toBeInTheDocument();
-    await u.click(within(row("Bo")).getByRole("button", { name: "Add" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add @bo. Request already sent");
-    expect(within(row("Bo")).getByRole("button", { name: "Add" })).toBeEnabled();
+    await u.click(within(row("Bobby")).getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add @bobby. Request already sent");
+    expect(within(row("Bobby")).getByRole("button", { name: "Add" })).toBeEnabled();
   });
 });
 
@@ -109,19 +109,19 @@ describe("requests and friends", () => {
       "GET /friends/requests": () =>
         json(200, { incoming: [{ user: SAM, created_at: "2026-12-30T10:00:00Z" }, { user: JO, created_at: "2026-12-30T10:00:00Z" }], outgoing: [{ user: AL, created_at: "2026-12-30T10:00:00Z" }] }),
       "POST /friends/requests/sam/accept": () => json(200, { user: SAM, since: "2026-12-30T10:00:00Z", friend_streak: streak() }),
-      "POST /friends/requests/jo/decline": () => json(204),
-      "DELETE /friends/requests/al": () => json(204),
+      "POST /friends/requests/joan/decline": () => json(204),
+      "DELETE /friends/requests/alrivera": () => json(204),
     });
     render(<FriendsView />);
     const u = userEvent.setup();
     const incoming = await screen.findByRole("listitem", { name: "Request from Sam Lee" });
     expect(within(incoming).getByText(/wants to be friends/)).toBeInTheDocument();
     await u.click(within(incoming).getByRole("button", { name: "Accept" }));
-    await u.click(within(screen.getByRole("listitem", { name: "Request from Jo" })).getByRole("button", { name: "Decline" }));
+    await u.click(within(screen.getByRole("listitem", { name: "Request from Joan" })).getByRole("button", { name: "Decline" }));
     await u.click(within(screen.getByRole("listitem", { name: "Request to Al Rivera" })).getByRole("button", { name: "Cancel" }));
     expect(api.calls("POST /friends/requests/sam/accept")).toHaveLength(1);
-    expect(api.calls("POST /friends/requests/jo/decline")).toHaveLength(1);
-    expect(api.calls("DELETE /friends/requests/al")).toHaveLength(1);
+    expect(api.calls("POST /friends/requests/joan/decline")).toHaveLength(1);
+    expect(api.calls("DELETE /friends/requests/alrivera")).toHaveLength(1);
     await waitFor(() => expect(api.calls("GET /friends/requests")).toHaveLength(4));
   });
 
@@ -139,7 +139,7 @@ describe("requests and friends", () => {
     const sam = await screen.findByRole("listitem", { name: "Sam Lee" });
     expect(screen.getByRole("heading", { name: "Your friends · 2" })).toBeInTheDocument();
     expect(within(sam).getByText("5 day friend streak")).toBeInTheDocument();
-    expect(within(screen.getByRole("listitem", { name: "Jo" })).getByText(/No streak together yet/)).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Joan" })).getByText(/No streak together yet/)).toBeInTheDocument();
     await u.click(within(sam).getByRole("button", { name: "Remove" }));
     expect(within(sam).getByText("Remove @sam?")).toBeInTheDocument();
     await u.click(within(sam).getByRole("button", { name: "Remove" }));
