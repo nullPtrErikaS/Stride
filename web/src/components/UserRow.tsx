@@ -15,7 +15,7 @@ export function UserRow({ user, meta, children, stackActions = false }: { user: 
         <Link href={`/u/${user.username}`} className="block truncate rounded text-[15px] font-semibold text-ink hover:underline">
           {user.display_name}
         </Link>
-        <p className="truncate text-sm text-muted">
+        <p className={cx("text-sm text-muted", stackActions ? "break-words" : "truncate")}>
           @{user.username}
           {meta ? <> · {meta}</> : null}
         </p>
