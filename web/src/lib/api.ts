@@ -98,7 +98,11 @@ async function request<T>(path: string, { method = "GET", json, form, auth = fal
   }
   if (auth) {
     const token = getToken();
-    if (!token) throw new ApiError(401, "Please log in again.");
+    if (!token) {
+      // Expired or missing: tell subscribers so pages can redirect instead of waiting forever.
+      clearToken();
+      throw new ApiError(401, "Please log in again.");
+    }
     headers.Authorization = `Bearer ${token}`;
   }
 
