@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getToken, setToken } from "@/lib/auth";
@@ -32,9 +32,25 @@ async function fillValid(u = userEvent.setup()) {
 }
 
 describe("SignupForm", () => {
-  it("defaults the time zone to the browser's", () => {
+  it("defaults the time zone select to the browser's, among grouped options", () => {
     render(<SignupForm />);
-    expect(screen.getByLabelText("Time zone")).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const select = screen.getByLabelText("Time zone");
+    expect(select.tagName).toBe("SELECT");
+    expect(select).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(within(select).getByRole("option", { name: /^Chicago · GMT/ })).toHaveValue("America/Chicago");
+    expect(within(select).getAllByRole("group").map((g) => g.getAttribute("label"))).toContain("Europe");
+  });
+
+  it("preselects a detected zone the list doesn't have, and sends it", async () => {
+    const real = Intl.DateTimeFormat;
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(((...args: ConstructorParameters<typeof real>) => {
+      const fmt = new real(...args);
+      const ro = fmt.resolvedOptions();
+      fmt.resolvedOptions = () => ({ ...ro, timeZone: "Asia/Kathmandu" });
+      return fmt;
+    }) as unknown as typeof Intl.DateTimeFormat);
+    render(<SignupForm />);
+    expect(screen.getByLabelText("Time zone")).toHaveValue("Asia/Kathmandu");
   });
 
   it("registers, logs in, stores the token and goes to the feed", async () => {
@@ -43,8 +59,7 @@ describe("SignupForm", () => {
       .mockResolvedValueOnce(json(200, { access_token: "tok", token_type: "bearer", expires_in: 3600 }));
     render(<SignupForm />);
     const u = await fillValid();
-    await u.clear(screen.getByLabelText("Time zone"));
-    await u.type(screen.getByLabelText("Time zone"), "America/Chicago");
+    await u.selectOptions(screen.getByLabelText("Time zone"), "America/Chicago");
     await u.click(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/feed"));
@@ -152,7 +167,7 @@ describe("signup helpers", () => {
     expect(validateSignup({ ...ok, password: "x".repeat(129), display_name: "y".repeat(51), tz: " " })).toEqual({
       password: "Use 128 characters or fewer.",
       display_name: "Use 50 characters or fewer.",
-      tz: "Enter a time zone, like America/Chicago.",
+      tz: "Choose your time zone.",
     });
   });
 

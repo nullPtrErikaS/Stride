@@ -71,7 +71,11 @@ describe("AppShell", () => {
     mockApi({ "GET /me": () => json(200, makeUser()) });
     shell();
     await screen.findByText("Hello Maya");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
+    // Log out lives in the account menu behind the avatar.
+    const u = userEvent.setup();
+    await u.click(screen.getByRole("button", { name: "Account" }));
+    expect(screen.getByRole("menuitem", { name: "Your profile" })).toHaveAttribute("href", "/u/maya");
+    await u.click(screen.getByRole("menuitem", { name: "Log out" }));
     expect(getToken()).toBeNull();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
     expect(router.replace).toHaveBeenCalledTimes(1);

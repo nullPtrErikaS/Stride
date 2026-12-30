@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createPost, getFeed, type Post } from "@/lib/api";
-import { streakAfterPost, streakNote, todayIn } from "@/lib/streak";
+import { milestonePosts, reachedMilestone, shortStreakNote, streakAfterPost, streakNote, todayIn } from "@/lib/streak";
 import type { LiveStatus } from "@/lib/live";
 import { useLiveFeed } from "@/lib/use-live-feed";
 import { usePostList } from "@/lib/use-post-list";
 import { useSession } from "./AppShell";
 import { Composer } from "./Composer";
+import { FeedRail, StreaksStrip } from "./FeedRail";
 import { UsersIcon } from "./icons";
+import { MilestoneToast } from "./MilestoneToast";
 import { PostList } from "./PostList";
-import { StreakBadge } from "./StreakBadge";
+import { StreakCompact, StreakHero } from "./StreakBadge";
 import { ButtonLink, SectionLabel, cx } from "./ui";
 
 const loadFeed = (cursor: string | null, signal?: AbortSignal) => getFeed({ cursor, signal });
@@ -51,7 +53,19 @@ export function FeedView() {
   const live = useLiveFeed({ dispatch, viewerId: user.id, catchUp: recentPosts });
   const today = todayIn(user.tz);
   const note = streakNote(user.streak, today);
-
+  const postedToday = user.streak.last_date === today;
+  const mine = useMemo(() => list.state.items.filter((p) => p.author.id === user.id && p.id > 0), [list.state.items, user.id]);
+  const postedDates = useMemo(() => mine.map((p) => p.local_date), [mine]);
+  // Posts of mine that took the live streak to a milestone (7, 14, 30…): the earliest post on each such day.
+  // Only my own streak is known to the client, so friends' milestones aren't marked.
+  const milestones = useMemo(() => milestonePosts(mine, user.streak), [mine, user.streak]);
+  const badgeFor = useCallback((post: Post) => {
+    const days = milestones.get(post.id);
+    return days ? `${days}-day streak` : null;
+  }, [milestones]);
+  // A milestone reached just now, by a post made here: its card shines and a toast says so.
+  const [celebration, setCelebration] = useState<{ postId: number; days: number } | null>(null);
+  const closeToast = useCallback(() => setCelebration((c) => (c ? { ...c, days: 0 } : c)), []);
   const onPost = useCallback(
     async (text: string) => {
       const temp: Post = {
@@ -67,67 +81,72 @@ export function FeedView() {
       try {
         const saved = await createPost(text);
         dispatch({ type: "settle", tempId: temp.id, post: saved });
+        const before = user.streak;
+        const after = streakAfterPost(before, saved.local_date);
+        const reached = reachedMilestone(before, after);
+        if (reached) setCelebration({ postId: saved.id, days: reached });
         setUser((u) => ({ ...u, streak: streakAfterPost(u.streak, saved.local_date) }));
       } catch (error) {
         dispatch({ type: "remove", id: temp.id });
         throw error;
       }
     },
-    [dispatch, setUser, user.id, user.username, user.display_name, user.tz],
+    [dispatch, setUser, user.id, user.username, user.display_name, user.tz, user.streak],
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    // Phone: one column (streak, composer, feed). From lg: the feed on the left, a sticky rail on the right.
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
       <h1 className="sr-only">Feed</h1>
-      <section aria-label="Today" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-        <div className="flex flex-col gap-3 border-b border-line bg-sunken/60 px-5 py-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
-          <div className="flex items-center gap-3">
-            <StreakBadge streak={user.streak} />
-            <div className="leading-tight">
-              <p aria-hidden="true" className="text-sm font-semibold">day streak</p>
-              <p className="text-xs text-muted">Longest {user.streak.longest}</p>
-            </div>
-          </div>
-          <p
-            data-testid="streak-note"
-            className={cx("text-sm min-[420px]:max-w-[14rem] min-[420px]:text-right", note.tone === "nudge" ? "font-medium text-accent" : "text-muted")}
-          >
-            {note.text}
-          </p>
-        </div>
-        <div className="px-5 py-5">
-          <Composer onPost={onPost} />
-        </div>
-      </section>
+      {/* The full streak card and the rail: from lg only. Phones get the one-row streak in the composer card. */}
+      <aside aria-label="Your streak and friends" className="hidden flex-col gap-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:flex">
+        <StreakHero streak={user.streak} today={today} postedDates={postedDates} note={note} celebrate />
+        <FeedRail />
+      </aside>
 
-      <section aria-labelledby="feed-label" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 pr-1">
-          <SectionLabel id="feed-label" tabIndex={-1}>
-            From you and your friends
-          </SectionLabel>
-          <LiveIndicator status={live} />
-        </div>
-        <PostList
-          list={list}
-          viewerId={user.id}
-          label="Posts"
-          headingId="feed-label"
-          empty={
-            <div className="rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-full bg-sunken text-muted">
-                <UsersIcon size={22} />
-              </span>
-              <p className="mt-4 font-display text-lg font-semibold tracking-tight">Your feed is quiet</p>
-              <p className="mx-auto mt-1 max-w-xs text-sm text-muted">
-                Post your first win above, then add friends to see what they get done each day.
-              </p>
-              <ButtonLink href="/friends" variant="secondary" className="mt-5">
-                Find friends
-              </ButtonLink>
-            </div>
-          }
-        />
-      </section>
+      <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1 lg:gap-6">
+        <section aria-label="Post a win" className="rounded-3xl bg-surface p-4 shadow-card ring-1 ring-line/80 sm:p-5">
+          <Composer
+            onPost={onPost}
+            postedToday={postedToday}
+            lead={<StreakCompact streak={user.streak} today={today} postedDates={postedDates} note={shortStreakNote(user.streak, today)} />}
+          />
+        </section>
+        <StreaksStrip />
+
+        <section aria-labelledby="feed-label" className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3 pr-1">
+            <SectionLabel id="feed-label" tabIndex={-1}>
+              From you and your friends
+            </SectionLabel>
+            <LiveIndicator status={live} />
+          </div>
+          <PostList
+            list={list}
+            viewerId={user.id}
+            viewerTz={user.tz}
+            badgeFor={badgeFor}
+            celebrateId={celebration?.postId ?? null}
+            label="Posts"
+            headingId="feed-label"
+            empty={
+              <div className="mt-2 rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center">
+                <span className="mx-auto grid size-12 place-items-center rounded-full bg-sunken text-muted">
+                  <UsersIcon size={22} />
+                </span>
+                <p className="mt-4 font-display text-lg font-semibold tracking-tight">Your feed is quiet</p>
+                <p className="mx-auto mt-1 max-w-xs text-sm text-muted">
+                  Post your first win above, then add friends to see what they get done each day.
+                </p>
+                <ButtonLink href="/friends" variant="secondary" className="mt-5">
+                  Find friends
+                </ButtonLink>
+              </div>
+            }
+          />
+        </section>
+      </div>
+      <MilestoneToast days={celebration?.days || null} onClose={closeToast} />
     </div>
   );
 }

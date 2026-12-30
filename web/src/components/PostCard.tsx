@@ -4,95 +4,146 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Post } from "@/lib/api";
 import { isTemp } from "@/lib/feed";
-import { fullTime, relativeTime } from "@/lib/time";
-import { ConfirmButton } from "./ConfirmButton";
-import { CheerIcon, TrashIcon } from "./icons";
+import { fullTime, postStamp, postTime } from "@/lib/time";
+import { useActionMenu } from "./ActionMenu";
+import { CheerIcon, FlameIcon, TrashIcon } from "./icons";
 import { Avatar, cx } from "./ui";
 
 /** Optimistic posts carry negative ids until the server answers. */
 export const isPending = isTemp;
 
 export function PostCard({
-  id, post, now, mine, onCheer, onDelete,
+  id, post, now, tz, mine, onCheer, onDelete, showAuthor = true, badge = null, celebrate = false,
 }: {
   /** DOM id of the article, so a list can move focus to it (it takes focus with tabIndex -1). */
   id?: string;
   post: Post;
   now: number;
+  /** The viewer's time zone, for clock times on older posts. */
+  tz: string;
   mine: boolean;
   onCheer: (post: Post) => void;
   onDelete: (post: Post) => Promise<void>;
+  /** Off in single-author lists (a profile): the header then shows only the time. */
+  showAuthor?: boolean;
+  /** A milestone this post marks, e.g. "30-day streak": the card gets a warm tint and a chip. */
+  badge?: string | null;
+  /** This post just reached the milestone: the chip shines once and the card glows (no motion if reduced). */
+  celebrate?: boolean;
 }) {
   const pending = isPending(post);
   // Bumped on each cheer so the pop animation replays.
   const [pop, setPop] = useState(0);
   const profile = `/u/${post.author.username}`;
+  const cheered = post.cheered_by_me;
+  const menu = useActionMenu({
+    label: "Post options",
+    actions: [
+      {
+        label: "Delete post",
+        danger: true,
+        icon: <TrashIcon size={18} />,
+        confirm: { question: "Delete this post?", confirmLabel: "Delete", onConfirm: () => onDelete(post) },
+      },
+    ],
+    // The ⋯ stays out of the way until the card is hovered or something in it has focus (so it is still
+    // reached by Tab); on touch screens, where there is no hover, it is always shown.
+    triggerClassName:
+      "opacity-0 transition-opacity group-hover/post:opacity-100 group-focus-within/post:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100",
+  });
 
   return (
     <article
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-busy={pending || undefined}
-      className={cx("flex gap-3 px-4 py-4 focus-visible:-outline-offset-2 sm:px-5", pending && "opacity-60")}
+      className={cx(
+        "group/post rounded-2xl px-4 py-3 ring-1 transition-shadow focus-visible:outline-offset-2 sm:px-5 sm:py-3.5",
+        badge ? "bg-accent-soft ring-accent/25" : "bg-surface shadow-card ring-line/80",
+        celebrate && "animate-milestone-glow",
+        pending && "opacity-60",
+      )}
     >
-      <Link href={profile} tabIndex={-1} className="mt-0.5 rounded-full" aria-hidden="true">
-        <Avatar name={post.author.display_name} seed={post.author.username} />
-      </Link>
-      <div className="min-w-0 flex-1">
-        {/* Below sm it stays on one line: @username gives way (ellipsis) so the time never wraps alone. */}
-        <header className="flex items-baseline gap-x-1.5 text-sm sm:flex-wrap">
-          <Link href={profile} className="max-w-[70%] shrink-0 truncate rounded font-semibold text-ink hover:underline sm:max-w-none">
-            {post.author.display_name}
+      <div className="flex items-start gap-3">
+        {showAuthor ? (
+          <Link href={profile} tabIndex={-1} className="mt-0.5 rounded-full" aria-hidden="true">
+            <Avatar name={post.author.display_name} seed={post.author.username} size="sm" />
           </Link>
-          <span data-testid="post-username" className="min-w-0 truncate text-muted sm:overflow-visible">
-            @{post.author.username}
-          </span>
-          <span aria-hidden="true" className="shrink-0 text-muted">·</span>
-          {pending ? (
-            <span className="shrink-0 whitespace-nowrap text-muted">Posting…</span>
-          ) : (
-            <time dateTime={post.created_at} title={fullTime(post.created_at)} className="shrink-0 whitespace-nowrap text-muted">
-              {relativeTime(post.created_at, now)}
-            </time>
-          )}
-        </header>
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink">{post.text}</p>
-        <footer className="-ml-3 mt-1 flex min-h-11 items-center justify-between">
-          <button
-            type="button"
-            aria-pressed={post.cheered_by_me}
-            disabled={pending}
-            onClick={() => {
-              if (!post.cheered_by_me) setPop((n) => n + 1);
-              onCheer(post);
-            }}
-            className={cx(
-              "group inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed",
-              post.cheered_by_me ? "text-accent" : "text-muted hover:bg-sunken hover:text-ink",
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <header className="flex min-w-0 items-baseline gap-x-1.5 text-[13px] leading-5">
+            {showAuthor ? (
+              <>
+                <Link href={profile} className="min-w-0 truncate rounded font-semibold text-ink hover:underline">
+                  {post.author.display_name}
+                </Link>
+                {/* The handle is secondary: shown from sm up, kept for screen readers below it. */}
+                <span data-testid="post-username" className="sr-only truncate text-muted sm:not-sr-only">
+                  @{post.author.username}
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-muted">·</span>
+              </>
+            ) : null}
+            {pending ? (
+              <span className="shrink-0 whitespace-nowrap text-muted">Posting…</span>
+            ) : (
+              <time dateTime={post.created_at} title={fullTime(post.created_at)} className="shrink-0 whitespace-nowrap text-muted">
+                {showAuthor ? postTime(post.created_at, tz, now) : postStamp(post.created_at, tz, now)}
+              </time>
             )}
-          >
-            <span key={pop} className={cx("inline-grid", pop > 0 && post.cheered_by_me && "animate-cheer-pop")}>
-              <CheerIcon size={19} fill={post.cheered_by_me ? "currentColor" : "none"} />
+            {/* The actions end the meta line: ⋯ (my posts), then the cheer with a reserved count slot, so the cheer
+                sits at the same spot on every card whatever the count. Negative margins keep the 44px targets
+                from growing the row. */}
+            <span data-testid="post-actions" className="-my-3 -mr-2 ml-auto flex shrink-0 items-center self-center">
+              {mine && !pending ? menu.trigger : null}
+              <button
+                type="button"
+                aria-pressed={cheered}
+                disabled={pending}
+                onClick={() => {
+                  if (!cheered) setPop((n) => n + 1);
+                  onCheer(post);
+                }}
+                className={cx(
+                  "group/cheer inline-flex min-h-11 items-center gap-0.5 rounded-full pl-1.5 pr-0.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
+                  cheered ? "text-accent" : "text-muted hover:text-ink",
+                )}
+              >
+                <span
+                  key={pop}
+                  className={cx(
+                    "grid size-8 place-items-center rounded-full transition-colors",
+                    cheered ? "bg-accent-soft ring-1 ring-accent/20" : "group-hover/cheer:bg-sunken",
+                    pop > 0 && cheered && "animate-cheer-pop",
+                  )}
+                >
+                  <CheerIcon size={21} active={cheered} />
+                </span>
+                <span className="sr-only">
+                  Cheer, {post.cheer_count} {post.cheer_count === 1 ? "cheer" : "cheers"}
+                </span>
+                <span aria-hidden="true" data-testid="cheer-count" className="w-[2.5ch] text-left tabular-nums">
+                  {post.cheer_count > 0 ? post.cheer_count : ""}
+                </span>
+              </button>
             </span>
-            <span className="sr-only">
-              Cheer, {post.cheer_count} {post.cheer_count === 1 ? "cheer" : "cheers"}
+          </header>
+          <p className="mt-1 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>
+          {badge ? (
+            <span
+              data-testid="milestone-chip"
+              className={cx(
+                "relative mt-2 inline-flex items-center gap-1 overflow-hidden rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-accent-strong ring-1 ring-accent/25",
+                celebrate && "milestone-shine",
+              )}
+            >
+              <FlameIcon size={13} className={celebrate ? "origin-bottom animate-flame-grow" : undefined} />
+              {badge}
             </span>
-            <span aria-hidden="true" data-testid="cheer-count" className="tabular-nums">
-              {post.cheer_count > 0 ? post.cheer_count : ""}
-            </span>
-          </button>
-          {mine && !pending ? (
-            <ConfirmButton
-              label="Delete post"
-              labelHidden
-              icon={<TrashIcon size={18} />}
-              question="Delete this post?"
-              confirmLabel="Delete"
-              onConfirm={() => onDelete(post)}
-            />
           ) : null}
-        </footer>
+        </div>
       </div>
+      {menu.panel ? <div className="mt-2">{menu.panel}</div> : null}
     </article>
   );
 }

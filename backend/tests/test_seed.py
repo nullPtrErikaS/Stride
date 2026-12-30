@@ -149,3 +149,21 @@ def test_seed_refuses_existing_users_unless_reset(tmp_path, capsys):
 def test_seed_refuses_non_sqlite_and_memory_urls(url, capsys):
     assert seed_demo.main([], env={"STRIDE_DATABASE_URL": url}) == 2
     assert "refusing" in capsys.readouterr().err
+
+
+def test_seed_texts_do_not_repeat_within_ten_days(tmp_path):
+    db = tmp_path / "demo.db"
+    assert _run(db, now=FIXED_NOW) == 0
+    rows = _rows(db, "select u.username, p.text, p.local_date from post p join user u on u.id = p.author_id order by p.created_at")
+    seen: dict[tuple[str, str], str] = {}
+    for username, text, local in rows:
+        day = datetime.fromisoformat(local)
+        if (username, text) in seen:
+            assert (day - datetime.fromisoformat(seen[(username, text)])).days >= seed_demo.NO_REPEAT_DAYS, (username, text)
+        seen[(username, text)] = local
+    # every regular demo person says a range of things, not a handful on repeat
+    for username in ("demo_maya", "demo_jonas", "demo_theo", "demo_lena", "demo_omar"):
+        theirs = [t for u, t, _ in rows if u == username]
+        assert len(set(theirs)) >= min(len(theirs), 10)
+    # maya's 7th day in a row reads as a milestone
+    assert any("One full week" in t for u, t, _ in rows if u == "demo_maya")

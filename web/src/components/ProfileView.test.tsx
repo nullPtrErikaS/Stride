@@ -107,7 +107,9 @@ describe("ProfileView", () => {
     renderProfile();
     const u = userEvent.setup();
     expect(await screen.findByText("Sam Lee hasn't posted yet.")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Remove friend" }));
+    // Remove friend sits behind the ⋯ menu next to "Friends".
+    await u.click(screen.getByRole("button", { name: "Options for @sam" }));
+    await u.click(screen.getByRole("menuitem", { name: "Remove friend" }));
     await u.click(within(screen.getByRole("group", { name: "Remove @sam?" })).getByRole("button", { name: "Remove" }));
     expect(await screen.findByTestId("posts-locked")).toBeInTheDocument();
     expect(api.calls("DELETE /friends/sam")).toHaveLength(1);
@@ -136,7 +138,8 @@ describe("ProfileView", () => {
     const u = userEvent.setup();
     expect(await screen.findByText("Mine")).toBeInTheDocument();
     expect(screen.getByText("2 day streak")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Delete post" }));
+    await u.click(screen.getByRole("button", { name: "Post options" }));
+    await u.click(screen.getByRole("menuitem", { name: "Delete post" }));
     await u.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("0 day streak")).toBeInTheDocument();
     expect(api.calls("GET /me")).toHaveLength(1);

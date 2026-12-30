@@ -1,0 +1,27 @@
+# Render Blueprint for the Stride API demo (free plan). See DEPLOY.md.
+# The web app is deployed separately on Vercel (Root Directory: web).
+services:
+  - type: web
+    name: stride-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh scripts/start.sh
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      # Render generates a random 256-bit value once; it never appears in the repo.
+      - key: STRIDE_SECRET_KEY
+        generateValue: true
+      # Free services have no persistent disk: this file is wiped on every restart and spin-down,
+      # and start.sh seeds the fake demo users again.
+      - key: STRIDE_DATABASE_URL
+        value: sqlite:///./stride.db
+      - key: STRIDE_SEED_DEMO
+        value: "1"
+      # Lets the Vercel project named "stride" (production and preview URLs) call the API.
+      - key: STRIDE_CORS_ORIGIN_REGEX
+        value: https://stride(-[a-z0-9-]+)?\.vercel\.app
+      - key: STRIDE_CORS_ORIGINS
+        value: http://localhost:3000

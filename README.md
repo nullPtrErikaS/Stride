@@ -131,7 +131,8 @@ uvicorn stride_api.main:app --reload --port 8000
 
 The app refuses to start without a `STRIDE_SECRET_KEY` of at least 32 characters. Other settings in
 `.env`: `STRIDE_DATABASE_URL` (default `sqlite:///./stride.db`), `STRIDE_CORS_ORIGINS`
-(comma-separated, default `http://localhost:3000`) and `STRIDE_TOKEN_MINUTES` (default 60).
+(comma-separated, default `http://localhost:3000`), `STRIDE_CORS_ORIGIN_REGEX` (optional regex for
+extra allowed origins, such as a host's preview URLs) and `STRIDE_TOKEN_MINUTES` (default 60).
 
 **Web** (port 3000), in a second terminal:
 
@@ -149,6 +150,9 @@ Open http://localhost:3000.
 `@example.com` emails, friendships, about three weeks of posts and a spread of streaks, then prints
 the shared demo password. `--reset` removes only the demo users' data and seeds again. It refuses a
 non-SQLite database unless `--force`.
+
+**Online demo:** see [DEPLOY.md](DEPLOY.md) for a free setup (API on Render, web app on Vercel) with fake
+demo data that resets.
 
 ## Testing
 
@@ -206,7 +210,7 @@ Known limits:
 
 - Redis broker behind the existing `Broker` interface, so several server processes share live updates.
 - React Native app with push notifications for friends' posts and streaks at risk.
-- Deployment (hosted Postgres, HTTPS, environment-based config).
+- Lasting hosted data (Postgres). The free demo deploy in [DEPLOY.md](DEPLOY.md) resets its data on every restart.
 
 ## License
 
