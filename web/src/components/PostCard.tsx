@@ -13,7 +13,7 @@ import { Avatar, cx } from "./ui";
 export const isPending = isTemp;
 
 export function PostCard({
-  id, post, now, tz, mine, onCheer, onDelete, showAuthor = true, badge = null,
+  id, post, now, tz, mine, onCheer, onDelete, showAuthor = true, badge = null, celebrate = false,
 }: {
   /** DOM id of the article, so a list can move focus to it (it takes focus with tabIndex -1). */
   id?: string;
@@ -28,6 +28,8 @@ export function PostCard({
   showAuthor?: boolean;
   /** A milestone this post marks, e.g. "30-day streak": the card gets a warm tint and a chip. */
   badge?: string | null;
+  /** This post just reached the milestone: the chip shines once and the card glows (no motion if reduced). */
+  celebrate?: boolean;
 }) {
   const pending = isPending(post);
   // Bumped on each cheer so the pop animation replays.
@@ -44,8 +46,10 @@ export function PostCard({
         confirm: { question: "Delete this post?", confirmLabel: "Delete", onConfirm: () => onDelete(post) },
       },
     ],
-    // On a mouse, the ⋯ stays out of the way until the card is hovered or focused.
-    triggerClassName: "pointer-fine:opacity-0 pointer-fine:group-hover/post:opacity-100 pointer-fine:group-focus-within/post:opacity-100 pointer-fine:aria-expanded:opacity-100",
+    // The ⋯ stays out of the way until the card is hovered or something in it has focus (so it is still
+    // reached by Tab); on touch screens, where there is no hover, it is always shown.
+    triggerClassName:
+      "opacity-0 transition-opacity group-hover/post:opacity-100 group-focus-within/post:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100",
   });
 
   return (
@@ -56,6 +60,7 @@ export function PostCard({
       className={cx(
         "group/post rounded-2xl px-4 py-3 ring-1 transition-shadow focus-visible:outline-offset-2 sm:px-5 sm:py-3.5",
         badge ? "bg-accent-soft ring-accent/25" : "bg-surface shadow-card ring-line/80",
+        celebrate && "animate-milestone-glow",
         pending && "opacity-60",
       )}
     >
@@ -87,14 +92,21 @@ export function PostCard({
               </time>
             )}
             {badge ? (
-              <span className="ml-1 inline-flex shrink-0 items-center gap-1 self-center rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-accent-strong ring-1 ring-accent/25">
-                <FlameIcon size={13} />
+              <span
+                data-testid="milestone-chip"
+                className={cx(
+                  "relative ml-1 inline-flex shrink-0 items-center gap-1 self-center overflow-hidden rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-accent-strong ring-1 ring-accent/25",
+                  celebrate && "milestone-shine",
+                )}
+              >
+                <FlameIcon size={13} className={celebrate ? "origin-bottom animate-flame-grow" : undefined} />
                 {badge}
               </span>
             ) : null}
-            {/* Actions end the meta line (⋯ on my posts, then cheer); negative margins keep the 44px targets from growing the row. */}
-            <span className="-my-3 -mr-2 ml-auto flex shrink-0 items-center self-center">
-              {mine && !pending ? menu.trigger : null}
+            {/* The action cluster ends the meta line at a fixed width (cheer, a reserved count slot, then ⋯ or
+                an empty slot of the same size), so icons line up from card to card whatever the counts.
+                Negative margins keep the 44px targets from growing the row. */}
+            <span data-testid="post-actions" className="-my-3 -mr-2 ml-auto flex shrink-0 items-center self-center">
               <button
                 type="button"
                 aria-pressed={cheered}
@@ -104,7 +116,7 @@ export function PostCard({
                   onCheer(post);
                 }}
                 className={cx(
-                  "group/cheer inline-flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-full pl-1 pr-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
+                  "group/cheer inline-flex min-h-11 items-center gap-0.5 rounded-full pl-1.5 pr-0.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
                   cheered ? "text-accent" : "text-muted hover:text-ink",
                 )}
               >
@@ -121,10 +133,11 @@ export function PostCard({
                 <span className="sr-only">
                   Cheer, {post.cheer_count} {post.cheer_count === 1 ? "cheer" : "cheers"}
                 </span>
-                <span aria-hidden="true" data-testid="cheer-count" className={cx("min-w-[1ch] tabular-nums", post.cheer_count === 0 && "hidden")}>
+                <span aria-hidden="true" data-testid="cheer-count" className="w-[2.5ch] text-left tabular-nums">
                   {post.cheer_count > 0 ? post.cheer_count : ""}
                 </span>
               </button>
+              {mine && !pending ? menu.trigger : <span aria-hidden="true" className="inline-block w-11" />}
             </span>
           </header>
           <p className="mt-1 whitespace-pre-wrap break-words text-base font-medium leading-snug text-ink sm:text-[17px]">{post.text}</p>

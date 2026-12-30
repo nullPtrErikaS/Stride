@@ -36,8 +36,13 @@ describe("streak card", () => {
   it("shows the count, the longest, and a nudge when the streak would break today", async () => {
     mockApi({ "GET /feed": () => json(200, { items: [], next_cursor: null }) });
     renderFeed();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("Longest 9")).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "Your streak" });
+    expect(within(hero).getByText("4")).toBeInTheDocument();
+    expect(within(hero).getByText("Longest 9")).toBeInTheDocument();
+    // Phones get the same streak as one row in the composer card, with a short nudge.
+    const compact = screen.getByTestId("streak-compact");
+    expect(within(compact).getByText("4")).toBeInTheDocument();
+    expect(within(compact).getByTestId("compact-note")).toHaveTextContent("Post today to keep it");
     expect(screen.getByTestId("streak-note")).toHaveTextContent("Post today to keep your 4-day streak");
     expect(await screen.findByText("Your feed is quiet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Find friends" })).toHaveAttribute("href", "/friends");
@@ -131,8 +136,10 @@ describe("composer", () => {
     expect(screen.queryByLabelText("What did you get done today?")).not.toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(within(screen.getAllByRole("article")[0]!).queryByText("Posting…")).not.toBeInTheDocument();
-    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Your streak" })).getByText("5")).toBeInTheDocument();
     expect(screen.getByTestId("streak-note")).toHaveTextContent("Today's in.");
+    // Folded on phones: the one-row streak stands in for "Today's in".
+    expect(within(screen.getByTestId("composer-done")).getByTestId("compact-note")).toHaveTextContent("Today's in");
   });
 
   it("rolls back on error and keeps the text", async () => {
@@ -145,7 +152,7 @@ describe("composer", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Text: Too long");
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     expect(box()).toHaveValue("Will fail");
-    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Your streak" })).getByText("4")).toBeInTheDocument();
   });
 
   it("submits with Cmd+Enter too, and not with plain Enter", async () => {

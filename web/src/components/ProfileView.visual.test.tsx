@@ -32,18 +32,23 @@ describe("profile layout", () => {
     await screen.findByText("Sam Lee hasn't posted yet.");
     const tiles = screen.getAllByText(/^(Together|Their streak)$/).map((t) => t.textContent);
     expect(tiles).toEqual(["Together", "Their streak"]);
-    expect(screen.getByText("Post on the same day to start one")).toBeInTheDocument();
+    expect(screen.getByText("Start a streak together")).toBeInTheDocument();
+    // Both tiles share one scale: same number size, so the Best lines line up.
+    const cards = screen.getAllByTestId("streak-tile");
+    expect(cards.map((t) => t.querySelector(".font-display")?.className.includes("text-3xl"))).toEqual([true, true]);
     expect(screen.getByText("Best 10")).toBeInTheDocument();
   });
 
-  it("offers Log out on my own profile, with my streak hero", async () => {
+  it("offers Log out behind ⋯ on my own profile, with my streak hero", async () => {
     const logOut = vi.fn();
     mockApi({
       "GET /users/maya": () => json(200, { id: 1, username: "maya", display_name: "Maya", relationship: "self", streak: streak(2, 3, true), friend_streak: null }),
       "GET /users/maya/posts": () => json(200, { items: [], next_cursor: null }),
     });
     render(<TestSession user={makeUser()} logOut={logOut}><ProfileView username="maya" /></TestSession>);
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Log out" }));
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole("button", { name: "Profile options" }));
+    await u.click(screen.getByRole("menuitem", { name: "Log out" }));
     expect(logOut).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("week-strip")).toBeInTheDocument();
     expect(screen.getByText("Longest 3")).toBeInTheDocument();

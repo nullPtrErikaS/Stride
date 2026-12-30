@@ -22,6 +22,13 @@ export function streakNote(streak: Streak, today: string): StreakNote {
   return { tone: "start", text: "Post your first win to start a streak" };
 }
 
+/** The same note in a few words, for the phone's one-row streak. */
+export function shortStreakNote(streak: Streak, today: string): StreakNote {
+  const full = streakNote(streak, today);
+  const text = { safe: "Today's in", nudge: "Post today to keep it", start: streak.longest > 0 ? "Post to start a new one" : "Post a win to start" }[full.tone];
+  return { tone: full.tone, text };
+}
+
 /** The streak right after posting today, mirroring the server's rule (alive = posted today or yesterday). */
 export function streakAfterPost(streak: Streak, today: string): Streak {
   if (streak.last_date === today) return streak;
@@ -30,7 +37,7 @@ export function streakAfterPost(streak: Streak, today: string): Streak {
 }
 
 /** Streak lengths worth celebrating. Past the last one, every further year counts. */
-export const MILESTONES = [7, 30, 100, 365] as const;
+export const MILESTONES = [7, 14, 30, 50, 100, 365] as const;
 
 /** True when a streak of `days` has just reached a milestone. */
 export function isMilestone(days: number): boolean {
@@ -84,4 +91,58 @@ export function milestoneProgress(days: number): number {
   const prev = [...MILESTONES].reverse().find((m) => m <= days) ?? 0;
   const from = days > 365 ? Math.floor(days / 365) * 365 : prev;
   return (days - from) / (next - from);
+}
+
+/** Whole days from `from` to `to` (both YYYY-MM-DD). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * How long the live streak was on `date`, if `date` falls in its current run (the `current` days
+ * ending at `last_date`); null for any day outside it, or when the streak isn't alive.
+ */
+export function streakOnDay(streak: Streak, date: string): number | null {
+  if (!streak.alive || !streak.last_date || streak.current <= 0) return null;
+  const back = daysBetween(date, streak.last_date);
+  if (back < 0 || back >= streak.current) return null;
+  return streak.current - back;
+}
+
+/**
+ * The posts that took the live streak to a milestone: for each day of the current run whose count is
+ * a milestone, the earliest of `posts` on that day. Returns post id -> streak length.
+ */
+export function milestonePosts(posts: ReadonlyArray<{ id: number; local_date: string; created_at: string }>, streak: Streak): Map<number, number> {
+  const firstOfDay = new Map<string, { id: number; created_at: string }>();
+  for (const p of posts) {
+    if (p.id <= 0) continue; // optimistic posts aren't saved yet
+    const days = streakOnDay(streak, p.local_date);
+    if (days === null || !isMilestone(days)) continue;
+    const seen = firstOfDay.get(p.local_date);
+    if (!seen || p.created_at < seen.created_at) firstOfDay.set(p.local_date, p);
+  }
+  const out = new Map<number, number>();
+  for (const [date, p] of firstOfDay) out.set(p.id, streakOnDay(streak, date)!);
+  return out;
+}
+
+/** The milestone a post just reached, comparing the streak before and after it; null if none. */
+export function reachedMilestone(before: Streak, after: Streak): number | null {
+  const was = before.alive ? before.current : 0;
+  return after.alive && after.current > was && isMilestone(after.current) ? after.current : null;
+}
+
+const MILESTONE_LINES: Record<number, string> = {
+  7: "A full week. That's how habits start.",
+  14: "Two weeks straight. You're on a roll.",
+  30: "A whole month of showing up.",
+  50: "Fifty days. Seriously impressive.",
+  100: "Triple digits. Legendary.",
+  365: "A full year, every single day.",
+};
+
+/** The one line that goes with a milestone. */
+export function milestoneLine(days: number): string {
+  return MILESTONE_LINES[days] ?? `${Math.round(days / 365)} years, every single day.`;
 }

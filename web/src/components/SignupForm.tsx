@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { ApiError, login, register } from "@/lib/api";
 import { setToken } from "@/lib/auth";
-import { useRedirectIfSignedIn } from "@/lib/use-auth";
+import { groupZones, timeZoneList } from "@/lib/timezones";
+import { useHydrated, useRedirectIfSignedIn } from "@/lib/use-auth";
 import { focusFirstInvalid } from "@/lib/form-focus";
-import { Button, Field, FormAlert } from "./ui";
+import { Button, Field, FormAlert, SelectField } from "./ui";
 
 type Values = { username: string; email: string; password: string; display_name: string; tz: string };
 type Errors = Partial<Record<keyof Values, string>>;
@@ -33,25 +34,25 @@ export function validateSignup(v: Values): Errors {
   if (v.password.length < 8) errors.password = "Use at least 8 characters.";
   else if (v.password.length > 128) errors.password = "Use 128 characters or fewer.";
   if (v.display_name.trim().length > 50) errors.display_name = "Use 50 characters or fewer.";
-  if (!v.tz.trim()) errors.tz = "Enter a time zone, like America/Chicago.";
+  if (!v.tz.trim()) errors.tz = "Choose your time zone.";
   return errors;
 }
 
 export function SignupForm() {
   const router = useRouter();
-  const [values, setValues] = useState<Values>(() => ({
-    username: "",
-    email: "",
-    password: "",
-    display_name: "",
-    tz: browserTimeZone(),
-  }));
+  // The time zone is "" until hydrated: the page is prerendered on a server whose zone isn't the visitor's.
+  // Until they pick one, the select shows (and sends) the browser's zone.
+  const hydrated = useHydrated();
+  const [values, setValues] = useState<Values>({ username: "", email: "", password: "", display_name: "", tz: "" });
+  const detected = useMemo(() => (hydrated ? browserTimeZone() : ""), [hydrated]);
+  const zoneGroups = useMemo(() => (hydrated ? groupZones(timeZoneList(detected)) : []), [hydrated, detected]);
+  const tz = values.tz || detected;
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const redirecting = useRedirectIfSignedIn(router);
 
-  const update = (key: keyof Values) => (event: ChangeEvent<HTMLInputElement>) => {
+  const update = (key: keyof Values) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = event.target.value;
     setValues((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
@@ -62,7 +63,7 @@ export function SignupForm() {
     if (pending) return;
     setFormError(null);
     const form = event.currentTarget;
-    const clientErrors = validateSignup(values);
+    const clientErrors = validateSignup({ ...values, tz });
     setErrors(clientErrors);
     if (focusFirstInvalid(form, FIELD_ORDER, clientErrors)) return;
 
@@ -74,7 +75,7 @@ export function SignupForm() {
         email: values.email.trim(),
         password: values.password,
         display_name: values.display_name.trim() || null,
-        tz: values.tz.trim(),
+        tz: tz.trim(),
       });
       let token;
       try {
@@ -121,8 +122,21 @@ export function SignupForm() {
         value={values.password} onChange={update("password")} error={errors.password} hint="At least 8 characters." />
       <Field label="Display name (optional)" name="display_name" autoComplete="nickname"
         value={values.display_name} onChange={update("display_name")} error={errors.display_name} hint="Shown to friends. Defaults to your username." />
-      <Field label="Time zone" name="tz" autoComplete="off" spellCheck={false} required
-        value={values.tz} onChange={update("tz")} error={errors.tz} hint="Your streak day ends at midnight here." />
+      {/* The select carries the field's name (for focus on errors); the hidden input mirrors the value for plain form reads. */}
+      <SelectField label="Time zone" name="tz" required value={tz} onChange={update("tz")} error={errors.tz}
+        hint="Detected from this device. Your streak day ends at midnight here.">
+        {zoneGroups.length === 0 ? <option value="">{tz || "Detecting…"}</option> : null}
+        {zoneGroups.map((g) => (
+          <optgroup key={g.region} label={g.region}>
+            {g.zones.map((z) => (
+              <option key={z.value} value={z.value}>
+                {z.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </SelectField>
+      <input type="hidden" name="tz" value={tz} />
       <Button type="submit" disabled={pending} className="mt-2 w-full">
         {pending ? "Creating your account…" : "Create account"}
       </Button>

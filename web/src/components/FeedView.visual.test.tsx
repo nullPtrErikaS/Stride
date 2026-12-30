@@ -136,6 +136,85 @@ describe("feed day headers and milestones", () => {
   });
 });
 
+describe("milestone moment", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("marks every milestone day of my live streak, not just today", async () => {
+    const week = addDays(today, -7);
+    mockApi({
+      "GET /feed": () =>
+        json(200, {
+          items: [
+            makePost({ id: 30, author: MAYA, text: "Fourteenth", local_date: today, created_at: new Date().toISOString() }),
+            makePost({ id: 20, author: MAYA, text: "Seventh", local_date: week, created_at: `${week}T12:00:00Z` }),
+            makePost({ id: 10, author: SAM, text: "Sam's seventh", local_date: week, created_at: `${week}T11:00:00Z` }),
+          ],
+          next_cursor: null,
+        }),
+    });
+    renderFeed(makeUser({ streak: streak(14, 14, true, today) }));
+    expect(within((await screen.findByText("Fourteenth")).closest("article")!).getByText("14-day streak")).toBeInTheDocument();
+    expect(within(screen.getByText("Seventh").closest("article")!).getByText("7-day streak")).toBeInTheDocument();
+    expect(within(screen.getByText("Sam's seventh").closest("article")!).queryByTestId("milestone-chip")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("milestone-toast")).not.toBeInTheDocument();
+  });
+
+  it("celebrates when my post takes the streak to a milestone, then the toast goes", async () => {
+    mockApi({
+      "GET /feed": empty,
+      "POST /posts": () => json(201, makePost({ id: 70, author: MAYA, text: "Day seven", local_date: today, created_at: new Date().toISOString() })),
+    });
+    renderFeed(makeUser({ streak: streak(6, 6, true, yesterday) }));
+    const u = userEvent.setup();
+    await u.type(await screen.findByLabelText("What did you get done today?"), "Day seven");
+    await u.click(screen.getByRole("button", { name: "Post" }));
+    const toast = await screen.findByTestId("milestone-toast");
+    expect(toast).toHaveTextContent("7 days in a row");
+    expect(toast.closest("[role=status]")).not.toBeNull();
+    const card = screen.getByText("Day seven").closest("article")!;
+    expect(within(card).getByTestId("milestone-chip")).toHaveTextContent("7-day streak");
+    expect(within(card).getByTestId("milestone-chip").className).toContain("milestone-shine");
+    await u.click(within(toast).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByTestId("milestone-toast")).not.toBeInTheDocument();
+  });
+
+  it("says nothing for a post that doesn't reach a milestone", async () => {
+    mockApi({
+      "GET /feed": empty,
+      "POST /posts": () => json(201, makePost({ id: 71, author: MAYA, text: "Day five", local_date: today, created_at: new Date().toISOString() })),
+    });
+    renderFeed(makeUser({ streak: streak(4, 4, true, yesterday) }));
+    const u = userEvent.setup();
+    await u.type(await screen.findByLabelText("What did you get done today?"), "Day five");
+    await u.click(screen.getByRole("button", { name: "Post" }));
+    await screen.findByRole("button", { name: "Add another" });
+    expect(screen.queryByTestId("milestone-toast")).not.toBeInTheDocument();
+  });
+});
+
+describe("post actions", () => {
+  it("keep one width: a count slot is always there, and others' posts keep an empty ⋯ slot", async () => {
+    mockApi({
+      "GET /feed": () =>
+        json(200, {
+          items: [makePost({ id: 3, author: MAYA, cheer_count: 0 }), makePost({ id: 2, cheer_count: 12 }), makePost({ id: 1, cheer_count: 0 })],
+          next_cursor: null,
+        }),
+    });
+    renderFeed();
+    await screen.findByText("Post 3");
+    const clusters = screen.getAllByTestId("post-actions");
+    expect(clusters).toHaveLength(3);
+    for (const c of clusters) {
+      expect(c.children).toHaveLength(2); // cheer, then ⋯ (or its placeholder)
+      expect(within(c).getByTestId("cheer-count").className).toContain("w-[2.5ch]");
+    }
+    expect(within(clusters[0]!).getByRole("button", { name: "Post options" }).className).toContain("group-focus-within/post:opacity-100");
+    expect(within(clusters[1]!).queryByRole("button", { name: "Post options" })).not.toBeInTheDocument();
+    expect(within(clusters[1]!).getByTestId("cheer-count")).toHaveTextContent("12");
+  });
+});
+
 describe("desktop rail", () => {
   const wide = (matches: boolean) =>
     vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -157,17 +236,55 @@ describe("desktop rail", () => {
     const names = within(within(rail).getByRole("list")).getAllByRole("link").map((a) => a.textContent);
     expect(names).toEqual(["Sam Lee", "Joan"]);
     expect(within(rail).getByText("4 day friend streak")).toBeInTheDocument();
-    expect(within(rail).getByText("Post together")).toBeInTheDocument();
+    expect(within(rail).getByText("Start a streak together")).toBeInTheDocument();
     expect(within(rail).getByRole("link", { name: /Friend request/ })).toHaveAttribute("href", "/friends");
   });
 
   it("stays out of the way on narrow screens and when its calls fail", async () => {
     wide(false);
+    const api = mockApi({ "GET /feed": empty, "GET /friends": () => json(500, {}) });
+    renderFeed();
+    await screen.findByText("Your feed is quiet");
+    // Narrow: no rail and no requests call; only the phone strip asks for friends, and its failure stays quiet.
+    await waitFor(() => expect(api.calls("GET /friends")).toHaveLength(1));
+    expect(api.calls("GET /friends/requests")).toHaveLength(0);
+    expect(screen.queryByTestId("feed-rail")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("streaks-strip")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("loads neither the rail nor the strip while the screen width is unknown", async () => {
+    vi.stubGlobal("matchMedia", undefined);
     const api = mockApi({ "GET /feed": empty });
     renderFeed();
     await screen.findByText("Your feed is quiet");
     expect(api.calls("GET /friends")).toHaveLength(0);
+  });
+
+  it("on phones, shows live shared streaks as chips under the streak card", async () => {
+    wide(false);
+    mockApi({
+      "GET /feed": empty,
+      "GET /friends": () =>
+        json(200, [
+          { user: JO, since: "2026-12-01T00:00:00Z", friend_streak: streak(0, 2, false, null) },
+          { user: SAM, since: "2026-12-01T00:00:00Z", friend_streak: streak(4, 4, true, today) },
+        ]),
+    });
+    renderFeed();
+    const strip = await screen.findByTestId("streaks-strip");
+    const chips = within(strip).getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/u/"));
+    expect(chips.map((a) => a.textContent)).toEqual(["SLSam4 day friend streak"]);
+    expect(within(strip).getByRole("link", { name: "All friends" })).toHaveAttribute("href", "/friends");
     expect(screen.queryByTestId("feed-rail")).not.toBeInTheDocument();
+  });
+
+  it("on phones, invites a shared streak when none is live", async () => {
+    wide(false);
+    mockApi({ "GET /feed": empty, "GET /friends": () => json(200, [{ user: JO, since: "2026-12-01T00:00:00Z", friend_streak: streak(0, 2, false, null) }]) });
+    renderFeed();
+    const strip = await screen.findByTestId("streaks-strip");
+    expect(strip).toHaveTextContent("Start a streak together: post on the same day as a friend.");
   });
 
   it("shows no alert when the rail can't load", async () => {

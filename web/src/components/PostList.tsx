@@ -15,7 +15,7 @@ import { Button, ErrorPanel, Loading, Spinner } from "./ui";
  * when there is no next post, so keyboard and screen reader users aren't dropped on <body>.
  */
 export function PostList({
-  list, viewerId, viewerTz, empty, label, headingId, showAuthor = true, badgeFor,
+  list, viewerId, viewerTz, empty, label, headingId, showAuthor = true, badgeFor, celebrateId = null,
 }: {
   list: PostListModel;
   viewerId: number;
@@ -28,6 +28,8 @@ export function PostList({
   showAuthor?: boolean;
   /** A milestone chip for a post, if it marks one. */
   badgeFor?: (post: Post) => string | null;
+  /** The post that reached a milestone just now, so its card celebrates once. */
+  celebrateId?: number | null;
 }) {
   const now = useNow();
   const { state, status, remove } = list;
@@ -94,6 +96,7 @@ export function PostList({
         mine={post.author.id === viewerId}
         showAuthor={showAuthor}
         badge={badgeFor?.(post) ?? null}
+        celebrate={post.id === celebrateId}
         onCheer={list.toggleCheer}
         onDelete={onDelete}
       />

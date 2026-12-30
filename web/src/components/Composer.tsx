@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { CheckIcon, PlusIcon } from "./icons";
 import { Button, Spinner, cx } from "./ui";
@@ -19,7 +19,17 @@ export function postLength(text: string): number {
  * Once today is in (`postedToday`), the box folds into a "Today's in · Add another" row. It never
  * folds while it holds text, and it folds again after each successful post.
  */
-export function Composer({ onPost, postedToday = false }: { onPost: (text: string) => Promise<void>; postedToday?: boolean }) {
+export function Composer({
+  onPost, postedToday = false, lead,
+}: {
+  onPost: (text: string) => Promise<void>;
+  postedToday?: boolean;
+  /**
+   * Phone only (hidden from lg): a row shown above the box, and in place of "Today's in" once folded,
+   * so the streak and the composer share one compact card.
+   */
+  lead?: ReactNode;
+}) {
   const id = useId();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -66,24 +76,36 @@ export function Composer({ onPost, postedToday = false }: { onPost: (text: strin
   if (!showForm) {
     return (
       <div data-testid="composer-done" className="flex items-center gap-3">
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-fill text-on-accent">
-          <CheckIcon size={20} strokeWidth={2.5} />
-        </span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="font-display text-[17px] font-semibold tracking-tight">Today&apos;s in</p>
-          <p className="mt-0.5 text-sm text-muted">Got more done?</p>
+        {lead ? <div className="flex min-w-0 flex-1 lg:hidden">{lead}</div> : null}
+        <div className={cx("min-w-0 flex-1 items-center gap-3", lead ? "hidden lg:flex" : "flex")}>
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-fill text-on-accent">
+            <CheckIcon size={20} strokeWidth={2.5} />
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="font-display text-[17px] font-semibold tracking-tight">Today&apos;s in</p>
+            <p className="mt-0.5 text-sm text-muted">Got more done?</p>
+          </div>
         </div>
         <Button
           ref={addRef}
           variant="secondary"
           size="sm"
+          aria-label="Add another"
+          className={lead ? "max-lg:px-2.5" : undefined}
           onClick={() => {
             focusNext.current = "area";
             setExpanded(true);
           }}
         >
           <PlusIcon size={16} />
-          Add another
+          {lead ? (
+            <>
+              <span className="lg:hidden">Add</span>
+              <span className="hidden lg:inline">Add another</span>
+            </>
+          ) : (
+            "Add another"
+          )}
         </Button>
       </div>
     );
@@ -98,6 +120,7 @@ export function Composer({ onPost, postedToday = false }: { onPost: (text: strin
 
   return (
     <form onSubmit={submit} aria-busy={sending} className="flex flex-col gap-3">
+      {lead ? <div className="-mx-1 mb-1 flex border-b border-line px-1 pb-3.5 lg:hidden">{lead}</div> : null}
       <label htmlFor={`${id}-text`} className="font-display text-lg font-semibold tracking-tight">
         {postedToday ? "What else did you get done?" : "What did you get done today?"}
       </label>

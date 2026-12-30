@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ApiError, acceptRequest, cancelRequest, declineRequest, getProfile, getUserPosts, removeFriend, sendRequest,
-  type Profile, type Streak,
+  type Post, type Profile, type Streak,
 } from "@/lib/api";
-import { todayIn } from "@/lib/streak";
+import { milestonePosts, todayIn } from "@/lib/streak";
 import { usePostList } from "@/lib/use-post-list";
 import { useActionMenu } from "./ActionMenu";
 import { useSession } from "./AppShell";
@@ -104,7 +104,7 @@ export function ProfileView({ username }: { username: string }) {
       {self && profile.streak ? (
         <section aria-labelledby="streak-label" className="flex flex-col gap-2">
           <SectionLabel id="streak-label">Your streak</SectionLabel>
-          <StreakHero streak={profile.streak} today={todayIn(user.tz)} />
+          <StreakHero streak={profile.streak} today={todayIn(user.tz)} wideStrip />
         </section>
       ) : null}
 
@@ -117,6 +117,7 @@ export function ProfileView({ username }: { username: string }) {
             viewerId={user.id}
             viewerTz={user.tz}
             onRemoved={self ? onOwnPostRemoved : undefined}
+            streak={self ? profile.streak : null}
           />
         ) : (
           <LockedPosts name={profile.display_name} />
@@ -126,26 +127,32 @@ export function ProfileView({ username }: { username: string }) {
   );
 }
 
-/** One streak stat. The primary tile (Together, on a friend's profile) is the warm, larger one. */
+/**
+ * One streak stat. Both tiles share one type scale and height so their numbers and "Best" lines line up;
+ * the primary tile (Together) differs only by its warm tint.
+ */
 function StreakTile({ title, streak, primary = false }: { title: string; streak: Streak; primary?: boolean }) {
   const lit = streak.alive && streak.current > 0;
   const friend = title === "Together";
   return (
-    <div className={cx("flex min-w-0 flex-col gap-1 rounded-2xl px-4 py-3", primary ? "bg-accent-soft ring-1 ring-accent/20" : "bg-sunken ring-1 ring-line")}>
-      <p className={cx("text-[13px] font-semibold", primary ? "text-accent-strong" : "text-muted")}>{title}</p>
-      <p className="flex items-center gap-1.5">
+    <div
+      data-testid="streak-tile"
+      className={cx("grid min-w-0 grid-rows-[auto_auto_auto] gap-1.5 rounded-2xl px-4 py-3", primary ? "bg-accent-soft ring-1 ring-accent/20" : "bg-sunken ring-1 ring-line")}
+    >
+      <p className={cx("text-[13px] font-semibold leading-5", primary ? "text-accent-strong" : "text-muted")}>{title}</p>
+      <p className="flex h-9 items-center gap-1.5">
         <span className="sr-only">
           {streak.current} {friend ? "day friend streak" : "day streak"}
         </span>
-        <FlameIcon lit={lit} size={primary ? 30 : 24} className="shrink-0" />
-        <span aria-hidden="true" className={cx("font-display font-extrabold leading-none tabular-nums tracking-tight", primary ? "text-4xl" : "text-3xl", !lit && "text-muted")}>
+        <FlameIcon lit={lit} size={26} className="shrink-0" />
+        <span aria-hidden="true" className={cx("font-display text-3xl font-extrabold leading-none tabular-nums tracking-tight", !lit && "text-muted")}>
           {streak.current}
         </span>
-        <span aria-hidden="true" className="text-sm font-medium text-muted">
+        <span aria-hidden="true" className="self-end pb-0.5 text-sm font-medium text-muted">
           {streak.current === 1 ? "day" : "days"}
         </span>
       </p>
-      <p className="text-xs text-muted">{friend && !lit ? "Post on the same day to start one" : `Best ${streak.longest}`}</p>
+      <p className="truncate text-xs leading-4 text-muted">{friend && !lit ? "Start a streak together" : `Best ${streak.longest}`}</p>
     </div>
   );
 }
@@ -162,12 +169,26 @@ function LockedPosts({ name }: { name: string }) {
   );
 }
 
-function ProfilePosts({ profile, viewerId, viewerTz, onRemoved }: { profile: Profile; viewerId: number; viewerTz: string; onRemoved?: () => void }) {
+function ProfilePosts({
+  profile, viewerId, viewerTz, onRemoved, streak = null,
+}: {
+  profile: Profile;
+  viewerId: number;
+  viewerTz: string;
+  onRemoved?: () => void;
+  /** My own streak, on my own profile: posts that hit a milestone get the chip, as in the feed. */
+  streak?: Streak | null;
+}) {
   const load = useCallback(
     (cursor: string | null, signal?: AbortSignal) => getUserPosts(profile.username, { cursor, signal }),
     [profile.username],
   );
   const list = usePostList(load, { onRemoved });
+  const milestones = useMemo(() => (streak ? milestonePosts(list.state.items, streak) : new Map<number, number>()), [list.state.items, streak]);
+  const badgeFor = useCallback((post: Post) => {
+    const days = milestones.get(post.id);
+    return days ? `${days}-day streak` : null;
+  }, [milestones]);
   if (list.status.kind === "error" && list.status.error.status === 404) return <LockedPosts name={profile.display_name} />;
   return (
     <PostList
@@ -175,6 +196,7 @@ function ProfilePosts({ profile, viewerId, viewerTz, onRemoved }: { profile: Pro
       viewerId={viewerId}
       viewerTz={viewerTz}
       showAuthor={false}
+      badgeFor={badgeFor}
       label={`Posts by ${profile.display_name}`}
       headingId="posts-label"
       empty={
@@ -206,6 +228,12 @@ function RelationshipActions({ profile, onChanged, onLogOut }: { profile: Profil
     ],
   });
 
+  // Your own profile: Log out sits behind ⋯ (it's also in the avatar menu), not as the card's big button.
+  const selfMenu = useActionMenu({
+    label: "Profile options",
+    actions: [{ label: "Log out", onSelect: onLogOut, icon: <LogOutIcon size={18} /> }],
+  });
+
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
@@ -222,12 +250,7 @@ function RelationshipActions({ profile, onChanged, onLogOut }: { profile: Profil
   let buttons: ReactNode = null;
   switch (profile.relationship) {
     case "self":
-      buttons = (
-        <Button variant="secondary" size="sm" onClick={onLogOut}>
-          <LogOutIcon size={17} />
-          Log out
-        </Button>
-      );
+      buttons = selfMenu.trigger;
       break;
     case "none":
       buttons = (
@@ -277,7 +300,7 @@ function RelationshipActions({ profile, onChanged, onLogOut }: { profile: Profil
 
   return (
     // Below sm the actions take their own line under the name, so the name keeps its width.
-    <div data-testid="profile-actions" className="flex basis-full flex-col items-start gap-1 sm:basis-auto sm:items-end">
+    <div data-testid="profile-actions" className={cx("flex flex-col gap-1 sm:basis-auto sm:items-end", profile.relationship === "self" ? "items-end" : "basis-full items-start")}>
       <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">{buttons}</div>
       {menu.panel}
       {error ? (

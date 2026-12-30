@@ -60,7 +60,7 @@ function SharedStreak({ friend }: { friend: Friend }) {
   const { current, longest, alive } = friend.friend_streak;
   if (!alive || current === 0) {
     return (
-      <span className="w-24 text-right text-xs font-medium leading-tight text-muted">
+      <span className="whitespace-nowrap text-right text-xs font-medium text-muted">
         <span className="sr-only">0 day friend streak. </span>
         Start a streak together
       </span>
