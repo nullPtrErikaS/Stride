@@ -10,7 +10,7 @@ _MIN_SECRET_LEN = 32
 
 @dataclass(frozen=True)
 class Settings:
-    secret_key: str
+    secret_key: str = field(repr=False)
     database_url: str = "sqlite:///./stride.db"
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
     token_minutes: int = 60
