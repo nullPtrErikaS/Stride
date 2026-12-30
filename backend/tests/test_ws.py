@@ -12,7 +12,7 @@ from starlette.websockets import WebSocketDisconnect
 from stride_api.live import Event, InMemoryBroker
 from stride_api.security import create_access_token
 
-from conftest import TEST_SECRET
+from conftest import TEST_SECRET, auth_headers, login
 
 POLICY = 1008
 
@@ -307,7 +307,8 @@ def test_expired_token_closes_on_send(client, live, clock, make_user):
     befriend(client, ah, b, bh, a)
     with connected(client, bh) as ws:
         clock.advance(minutes=61)
-        post(client, ah)  # the post event is the next send; it must not go out on an expired token
+        fresh = auth_headers(login(client, "alice"))  # alice signs in again; bobby's socket token is now stale
+        post(client, fresh)  # the post event is the next send; it must not go out on an expired token
         assert_closed(ws, reason="token expired")
     wait_until(client, lambda: live.connection_count(b["id"]) == 0)
 

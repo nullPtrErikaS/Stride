@@ -11,11 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings, settings_from_env
 from .db import create_tables, make_engine
-from .routers import auth, friends, posts
+from .live import Broker, ConnectionManager, InMemoryBroker
+from .routers import auth, friends, posts, ws
 from .timeutil import utcnow
 
 
-def create_app(settings: Settings, *, clock: Callable[[], datetime] = utcnow) -> FastAPI:
+def create_app(
+    settings: Settings, *, clock: Callable[[], datetime] = utcnow, broker: Broker | None = None
+) -> FastAPI:
     engine = make_engine(settings.database_url)
 
     @asynccontextmanager
@@ -28,6 +31,10 @@ def create_app(settings: Settings, *, clock: Callable[[], datetime] = utcnow) ->
     app.state.settings = settings
     app.state.engine = engine
     app.state.clock = clock
+    # Live updates: routes publish to the broker; the manager delivers to open sockets.
+    app.state.broker = broker if broker is not None else InMemoryBroker()
+    app.state.live = ConnectionManager(engine, clock)
+    app.state.broker.subscribe(app.state.live.handle_event)
     app.add_middleware(
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
@@ -35,6 +42,7 @@ def create_app(settings: Settings, *, clock: Callable[[], datetime] = utcnow) ->
     app.include_router(auth.router)
     app.include_router(friends.router)
     app.include_router(posts.router)
+    app.include_router(ws.router)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict[str, str]:
