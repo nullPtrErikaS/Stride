@@ -162,7 +162,7 @@ export function FriendsView() {
             spellCheck={false}
             placeholder="Search by name or username"
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-4 text-base text-ink shadow-card placeholder:text-muted/70 hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+            className="min-h-12 w-full rounded-xl border border-field-line bg-surface pl-10 pr-4 text-base text-ink shadow-card placeholder:text-muted hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
           />
         </div>
         {/* One live region that is always there: shown for "Searching…" and "No one matches", only read out for the count. */}
@@ -257,7 +257,13 @@ export function FriendsView() {
                       meta={f.friend_streak.current > 0 ? `Best together: ${f.friend_streak.longest}` : "No streak together yet"}
                     >
                       <StreakBadge streak={f.friend_streak} size="sm" label="day friend streak" />
-                      <ConfirmButton label="Remove" question={`Remove @${f.user.username}?`} confirmLabel="Remove" onConfirm={() => unfriend(f.user.username)} />
+                      <ConfirmButton
+                        label="Remove"
+                        question={`Remove @${f.user.username}?`}
+                        questionFrom="sm"
+                        confirmLabel="Remove"
+                        onConfirm={() => unfriend(f.user.username)}
+                      />
                     </UserRow>
                   </li>
                 ))}

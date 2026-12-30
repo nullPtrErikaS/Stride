@@ -7,7 +7,7 @@ import { Avatar } from "./ui";
 export function UserRow({ user, meta, children }: { user: UserPublic; meta?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5">
-      <Avatar name={user.display_name} />
+      <Avatar name={user.display_name} seed={user.username} />
       <div className="min-w-0 flex-1">
         <Link href={`/u/${user.username}`} className="block truncate rounded text-[15px] font-semibold text-ink hover:underline">
           {user.display_name}
@@ -17,7 +17,8 @@ export function UserRow({ user, meta, children }: { user: UserPublic; meta?: Rea
           {meta ? <> · {meta}</> : null}
         </p>
       </div>
-      {children ? <div className="flex shrink-0 items-center gap-1.5">{children}</div> : null}
+      {/* No shrink-0: when the actions grow (e.g. a remove confirmation) they wrap instead of overflowing the row. */}
+      {children ? <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">{children}</div> : null}
     </div>
   );
 }

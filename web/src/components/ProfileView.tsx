@@ -74,7 +74,7 @@ export function ProfileView({ username }: { username: string }) {
     <div className="flex flex-col gap-8">
       <section aria-label="Profile" className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={profile.display_name} size="lg" />
+          <Avatar name={profile.display_name} seed={profile.username} size="lg" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-2xl font-bold tracking-tight">{profile.display_name}</h1>
             <p className="truncate text-sm text-muted">@{profile.username}</p>
@@ -232,8 +232,9 @@ function RelationshipActions({ profile, onChanged }: { profile: Profile; onChang
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap items-center justify-end gap-1.5">{buttons}</div>
+    // Below sm the actions take their own line under the name, so the name keeps its width.
+    <div data-testid="profile-actions" className="flex basis-full flex-col items-start gap-1 sm:basis-auto sm:items-end">
+      <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">{buttons}</div>
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {error}

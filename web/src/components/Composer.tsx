@@ -69,9 +69,9 @@ export function Composer({ onPost }: { onPost: (text: string) => Promise<void> }
         aria-invalid={over || undefined}
         aria-describedby={cx(`${id}-count`, error && `${id}-error`)}
         className={cx(
-          "w-full resize-none rounded-xl border bg-sunken px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-muted/70",
+          "w-full resize-none rounded-xl border bg-sunken px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-muted",
           "transition-colors focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
-          over ? "border-danger" : "border-line hover:border-line-strong",
+          over ? "border-danger" : "border-field-line hover:border-muted",
           sending && "opacity-70",
         )}
       />

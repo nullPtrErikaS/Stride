@@ -170,7 +170,7 @@ describe("requests and friends", () => {
     expect(within(sam).getByText("5 day friend streak")).toBeInTheDocument();
     expect(within(screen.getByRole("listitem", { name: "Joan" })).getByText(/No streak together yet/)).toBeInTheDocument();
     await u.click(within(sam).getByRole("button", { name: "Remove" }));
-    expect(within(sam).getByText("Remove @sam?")).toBeInTheDocument();
+    expect(within(sam).getByText("Remove @sam?")).toHaveClass("sr-only", "sm:not-sr-only"); // hidden below sm, kept for screen readers
     await u.click(within(sam).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(screen.queryByRole("listitem", { name: "Sam Lee" })).not.toBeInTheDocument());
     expect(api.calls("DELETE /friends/sam")).toHaveLength(1);

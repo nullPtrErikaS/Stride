@@ -8,7 +8,16 @@
   --color-ink: #1c1b19;
   --color-muted: #64615a;
   --color-line: #e5e2db;
-  --color-line-strong: #d3cfc6;
+  --color-line-strong: #b9b3a7;
+  /* Borders that mark a field must stand out: #8f897e is 3.5:1 on white and 3.3:1 on sunken (WCAG 1.4.11). */
+  --color-field-line: #8f897e;
+  /* Avatar tints, picked per username (lib/avatar.ts). Ink text on each is over 13:1. */
+  --color-avatar-0: #fde2cf;
+  --color-avatar-1: #dcecd9;
+  --color-avatar-2: #d9e6f5;
+  --color-avatar-3: #ebe0f5;
+  --color-avatar-4: #f7dde4;
+  --color-avatar-5: #f3ead0;
   /* #c2410c on white is 5.2:1 (AA for text). */
   --color-accent: #c2410c;
   --color-accent-strong: #9a3412;
@@ -55,6 +64,15 @@
     --color-muted: #a29e95;
     --color-line: #2c2a26;
     --color-line-strong: #3d3a35;
+    /* 3.6:1 on surface, 3.7:1 on sunken. */
+    --color-field-line: #75716a;
+    /* Ink text on each is over 10:1. */
+    --color-avatar-0: #4a2f1f;
+    --color-avatar-1: #273a2a;
+    --color-avatar-2: #22334a;
+    --color-avatar-3: #352a45;
+    --color-avatar-4: #45262f;
+    --color-avatar-5: #3d3520;
     /* #fb923c on #1b1a18 is about 7.6:1. */
     --color-accent: #fb923c;
     --color-accent-strong: #fdba74;

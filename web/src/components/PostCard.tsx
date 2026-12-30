@@ -36,19 +36,22 @@ export function PostCard({
       className={cx("flex gap-3 px-4 py-4 focus-visible:-outline-offset-2 sm:px-5", pending && "opacity-60")}
     >
       <Link href={profile} tabIndex={-1} className="mt-0.5 rounded-full" aria-hidden="true">
-        <Avatar name={post.author.display_name} />
+        <Avatar name={post.author.display_name} seed={post.author.username} />
       </Link>
       <div className="min-w-0 flex-1">
-        <header className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
-          <Link href={profile} className="rounded font-semibold text-ink hover:underline">
+        {/* Below sm it stays on one line: @username gives way (ellipsis) so the time never wraps alone. */}
+        <header className="flex items-baseline gap-x-1.5 text-sm sm:flex-wrap">
+          <Link href={profile} className="max-w-[70%] shrink-0 truncate rounded font-semibold text-ink hover:underline sm:max-w-none">
             {post.author.display_name}
           </Link>
-          <span className="text-muted">@{post.author.username}</span>
-          <span aria-hidden="true" className="text-muted">·</span>
+          <span data-testid="post-username" className="min-w-0 truncate text-muted sm:overflow-visible">
+            @{post.author.username}
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-muted">·</span>
           {pending ? (
-            <span className="text-muted">Posting…</span>
+            <span className="shrink-0 whitespace-nowrap text-muted">Posting…</span>
           ) : (
-            <time dateTime={post.created_at} title={fullTime(post.created_at)} className="text-muted">
+            <time dateTime={post.created_at} title={fullTime(post.created_at)} className="shrink-0 whitespace-nowrap text-muted">
               {relativeTime(post.created_at, now)}
             </time>
           )}

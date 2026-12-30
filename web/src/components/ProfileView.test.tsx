@@ -62,6 +62,14 @@ describe("ProfileView", () => {
     expect(api.calls("GET /users/sam/posts")[1]![0]).toContain("cursor=n");
   });
 
+  it("puts the actions on their own line below sm so the name keeps its width, and tints the avatar", async () => {
+    mockApi({ "GET /users/sam": () => json(200, profile()) });
+    const { container } = renderProfile();
+    await screen.findByRole("button", { name: "Add friend" });
+    expect(screen.getByTestId("profile-actions")).toHaveClass("basis-full", "sm:basis-auto");
+    expect(container.querySelector('[aria-hidden="true"].rounded-full')?.className).toMatch(/bg-avatar-[0-5]/);
+  });
+
   it("sends a request, then shows Requested and Cancel request", async () => {
     const api = mockApi({
       "GET /users/sam": [() => json(200, profile()), () => json(200, profile({ relationship: "outgoing" }))],

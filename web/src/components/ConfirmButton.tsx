@@ -9,7 +9,7 @@ import { Button, Spinner } from "./ui";
  * Escape or "Keep" backs out. `onConfirm` may return a promise; the confirm button shows progress meanwhile.
  */
 export function ConfirmButton({
-  label, question, confirmLabel, onConfirm, icon, labelHidden = false,
+  label, question, confirmLabel, onConfirm, icon, labelHidden = false, questionFrom = "always",
 }: {
   label: string;
   question: string;
@@ -18,6 +18,8 @@ export function ConfirmButton({
   icon?: ReactNode;
   /** Show only the icon; the label stays as the accessible name. */
   labelHidden?: boolean;
+  /** "sm": show the question text only from the sm breakpoint (tight rows); screen readers always get it. */
+  questionFrom?: "always" | "sm";
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export function ConfirmButton({
         if (e.key === "Escape" && !busy) setAsking(false);
       }}
     >
-      <span className="px-1 text-sm text-muted">{question}</span>
+      <span className={questionFrom === "sm" ? "sr-only px-1 text-sm text-muted sm:not-sr-only" : "px-1 text-sm text-muted"}>{question}</span>
       <Button ref={confirmRef} variant="danger" size="sm" disabled={busy} onClick={confirm}>
         {busy ? <Spinner /> : null}
         {confirmLabel}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from "react";
 import { useId } from "react";
+import { avatarTint } from "@/lib/avatar";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -82,9 +83,9 @@ export function Field({ label, error, hint, className, ...input }: FieldProps) {
         aria-invalid={error ? true : undefined}
         aria-describedby={errorId ?? hintId}
         className={cx(
-          "min-h-11 rounded-xl border bg-surface px-3.5 text-base text-ink placeholder:text-muted/70",
+          "min-h-11 rounded-xl border bg-surface px-3.5 text-base text-ink placeholder:text-muted",
           "transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
-          error ? "border-danger" : "border-line hover:border-line-strong",
+          error ? "border-danger" : "border-field-line hover:border-muted",
         )}
         {...input}
       />
@@ -134,7 +135,8 @@ export function SectionLabel({ children, id, className, tabIndex }: { children: 
   );
 }
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+/** Initials on a soft tint that `seed` (the username) picks, so each person keeps one color. */
+export function Avatar({ name, seed, size = "md" }: { name: string; seed?: string; size?: "sm" | "md" | "lg" }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -145,7 +147,8 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
     <span
       aria-hidden="true"
       className={cx(
-        "grid shrink-0 place-items-center rounded-full border border-line bg-sunken font-display font-semibold text-ink",
+        "grid shrink-0 place-items-center rounded-full border border-line font-display font-semibold text-ink",
+        avatarTint(seed ?? name),
         size === "sm" && "size-9 text-xs",
         size === "md" && "size-10 text-sm",
         size === "lg" && "size-16 text-xl",
