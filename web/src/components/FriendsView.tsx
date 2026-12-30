@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ApiError, acceptRequest, cancelRequest, declineRequest, listFriends, listRequests, removeFriend, searchUsers, sendRequest,
   type Friend, type FriendRequests, type Relationship, type UserSearchItem,
@@ -61,7 +61,8 @@ export function FriendsView() {
   const q = useDebouncedValue(query.trim(), SEARCH_DELAY_MS);
   const [search, setSearch] = useState<Search>({ q: "", results: [], error: null });
   const [lists, setLists] = useState<Lists>({ status: "loading" });
-  const [listsAttempt, setListsAttempt] = useState(0);
+  // Only the answer to the latest lists request is shown.
+  const listsSeq = useRef(0);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -78,24 +79,32 @@ export function FriendsView() {
     return () => controller.abort();
   }, [q]);
 
+  /** (Re)load friends and requests. Resolves once the lists on screen are up to date (or failed). */
+  const reloadLists = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++listsSeq.current;
+    try {
+      const [friends, requests] = await Promise.all([listFriends(signal), listRequests(signal)]);
+      if (seq === listsSeq.current) setLists({ status: "ready", friends, requests });
+    } catch (error) {
+      if (signal?.aborted || seq !== listsSeq.current) return;
+      setLists((prev) => (prev.status === "ready" ? prev : { status: "error", message: message(error, "Couldn't load your friends.") }));
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([listFriends(controller.signal), listRequests(controller.signal)])
-      .then(([friends, requests]) => setLists({ status: "ready", friends, requests }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setLists((prev) => (prev.status === "ready" ? prev : { status: "error", message: message(error, "Couldn't load your friends.") }));
-      });
+    void reloadLists(controller.signal);
     return () => controller.abort();
-  }, [listsAttempt]);
-
-  const reloadLists = useCallback(() => setListsAttempt((n) => n + 1), []);
+  }, [reloadLists]);
 
   const setRelationship = useCallback((username: string, relationship: Relationship) => {
     setSearch((s) => ({ ...s, results: s.results.map((r) => (r.username === username ? { ...r, relationship } : r)) }));
   }, []);
 
-  /** Run one friend action for a user: marks the row busy, reports failures, refreshes the lists. */
+  /**
+   * Run one friend action for a user: marks the row busy, reports failures, refreshes the lists.
+   * The row stays busy until the lists have reloaded, so its buttons can't be pressed twice.
+   */
   const act = useCallback(
     async (username: string, run: () => Promise<Relationship>, failure: string) => {
       setBusy((b) => new Set(b).add(username));
@@ -105,12 +114,12 @@ export function FriendsView() {
       } catch (error) {
         setNotice(`${failure} ${message(error, "Try again.")}`);
       } finally {
+        await reloadLists();
         setBusy((b) => {
           const next = new Set(b);
           next.delete(username);
           return next;
         });
-        reloadLists();
       }
     },
     [reloadLists, setRelationship],
@@ -126,6 +135,9 @@ export function FriendsView() {
   const showResults = typed !== "";
   // Still typing (debounce pending) or waiting on the answer for the latest query.
   const searching = typed !== q || search.q !== q;
+  // What screen readers hear: a short summary, not the whole list.
+  const count = search.results.length;
+  const summary = searching ? "Searching…" : search.error ? "" : count === 0 ? `No one matches “${search.q}”.` : `${count} ${count === 1 ? "person" : "people"} found`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -153,19 +165,18 @@ export function FriendsView() {
             className="min-h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-4 text-base text-ink shadow-card placeholder:text-muted/70 hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
           />
         </div>
+        {/* One live region that is always there: shown for "Searching…" and "No one matches", only read out for the count. */}
+        <p role="status" data-testid="search-status" className={showResults && summary && (searching || count === 0) ? "flex items-center gap-2 px-1 text-sm text-muted" : "sr-only"}>
+          {showResults && searching ? <Spinner /> : null}
+          {showResults ? summary : ""}
+        </p>
         {showResults ? (
-          <div aria-live="polite">
-            {searching ? (
-              <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted">
-                <Spinner /> Searching…
-              </p>
-            ) : search.error ? (
+          <div>
+            {searching ? null : search.error ? (
               <p role="alert" className="px-1 text-sm text-danger">
                 {search.error}
               </p>
-            ) : search.results.length === 0 ? (
-              <p className="px-1 text-sm text-muted">No one matches “{search.q}”.</p>
-            ) : (
+            ) : count === 0 ? null : (
               <ul aria-label="Search results" className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
                 {search.results.map((r) => (
                   <li key={r.id}>
@@ -192,7 +203,7 @@ export function FriendsView() {
           message={lists.message}
           onRetry={() => {
             setLists({ status: "loading" });
-            reloadLists();
+            void reloadLists();
           }}
         />
       ) : null}

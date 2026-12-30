@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "@/lib/auth";
-import { JO, SAM, json, mockApi, streak } from "@/test/api-mock";
+import { JO, SAM, deferred, json, mockApi, streak } from "@/test/api-mock";
 import { FriendsView } from "./FriendsView";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationModule());
@@ -27,7 +27,7 @@ describe("search", () => {
     await u.type(box(), "sa");
     await u.type(box(), "m");
     expect(api.calls("GET /users/search")).toHaveLength(0);
-    expect(screen.getByRole("status")).toHaveTextContent("Searching…");
+    expect(screen.getByTestId("search-status")).toHaveTextContent("Searching…");
     expect(await screen.findByRole("link", { name: "Sam Lee" })).toHaveAttribute("href", "/u/sam");
     const calls = api.calls("GET /users/search");
     expect(calls).toHaveLength(1);
@@ -43,6 +43,16 @@ describe("search", () => {
     expect(api.calls("GET /users/search")).toHaveLength(0);
     await u.type(box(), "zz");
     expect(await screen.findByText("No one matches “zz”.")).toBeInTheDocument();
+  });
+
+  it("announces a short result count, not the whole list", async () => {
+    mockApi({ ...lists(), "GET /users/search": () => json(200, [{ ...SAM, relationship: "none" }, { ...AL, relationship: "none" }]) });
+    render(<FriendsView />);
+    await userEvent.setup().type(box(), "a");
+    await screen.findByRole("link", { name: "Sam Lee" });
+    expect(screen.getByTestId("search-status")).toHaveTextContent(/^2 people found$/);
+    expect(screen.getByTestId("search-status")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("list", { name: "Search results" }).closest("[aria-live]")).toBeNull();
   });
 
   it("shows a search error", async () => {
@@ -125,6 +135,25 @@ describe("requests and friends", () => {
     await waitFor(() => expect(api.calls("GET /friends/requests")).toHaveLength(4));
   });
 
+  it("keeps a request row busy until the lists have reloaded, so Accept can't be sent twice", async () => {
+    const reload = deferred<Response>();
+    const api = mockApi({
+      "GET /friends": () => json(200, []),
+      "GET /friends/requests": [() => json(200, { incoming: [{ user: SAM, created_at: "2026-12-30T10:00:00Z" }], outgoing: [] }), () => reload.promise],
+      "POST /friends/requests/sam/accept": () => json(200, { user: SAM, since: "2026-12-30T10:00:00Z", friend_streak: streak() }),
+    });
+    render(<FriendsView />);
+    const u = userEvent.setup();
+    const accept = within(await screen.findByRole("listitem", { name: "Request from Sam Lee" })).getByRole("button", { name: "Accept" });
+    await u.click(accept);
+    await waitFor(() => expect(api.calls("GET /friends/requests")).toHaveLength(2));
+    expect(accept).toBeDisabled();
+    await u.click(accept);
+    expect(api.calls("POST /friends/requests/sam/accept")).toHaveLength(1);
+    reload.resolve(json(200, { incoming: [], outgoing: [] }));
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "Request from Sam Lee" })).not.toBeInTheDocument());
+  });
+
   it("lists friends with their friend streak and removes after confirming", async () => {
     const api = mockApi({
       "GET /friends": [
@@ -153,7 +182,7 @@ describe("requests and friends", () => {
       "GET /friends/requests": () => json(200, NO_REQUESTS),
     });
     render(<FriendsView />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading your friends…");
+    expect(screen.getByText("Loading your friends…").closest("[role=status]")).not.toBeNull();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByText("No friends yet")).toBeInTheDocument();
   });
