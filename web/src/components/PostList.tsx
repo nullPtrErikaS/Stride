@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 import type { Post } from "@/lib/api";
 import type { PostList as PostListModel } from "@/lib/use-post-list";
 import { useNow } from "@/lib/use-now";
@@ -18,25 +18,31 @@ export function PostList({
   const now = useNow();
   const { state, status, remove } = list;
   const prefix = useId();
-  // Where focus goes once the deleted post has left the list: a post id, or null for the heading.
-  const [focusNext, setFocusNext] = useState<{ id: number | null } | null>(null);
+  // A delete in flight: the post going away and the post after it (null: none, focus the heading).
+  const pendingFocus = useRef<{ removed: number; next: number | null } | null>(null);
 
   const onDelete = useCallback(
     async (post: Post) => {
       const index = state.items.findIndex((p) => p.id === post.id);
-      const next = index >= 0 ? state.items[index + 1] : undefined;
-      await remove(post);
-      setFocusNext({ id: next?.id ?? null });
+      pendingFocus.current = { removed: post.id, next: state.items[index + 1]?.id ?? null };
+      try {
+        await remove(post);
+      } catch (error) {
+        pendingFocus.current = null;
+        throw error;
+      }
     },
     [remove, state.items],
   );
 
+  // Once the deleted post has left the list, move focus so it doesn't fall to <body>.
   useEffect(() => {
-    if (!focusNext) return;
-    const target = (focusNext.id !== null && document.getElementById(`${prefix}-post-${focusNext.id}`)) || (headingId ? document.getElementById(headingId) : null);
-    target?.focus();
-    setFocusNext(null);
-  }, [focusNext, prefix, headingId, state.items]);
+    const pending = pendingFocus.current;
+    if (!pending || state.items.some((p) => p.id === pending.removed)) return;
+    pendingFocus.current = null;
+    const next = pending.next === null ? null : document.getElementById(`${prefix}-post-${pending.next}`);
+    (next ?? (headingId ? document.getElementById(headingId) : null))?.focus();
+  }, [state.items, prefix, headingId]);
 
   if (status.kind === "loading" && state.items.length === 0) {
     return (

@@ -83,6 +83,29 @@ describe("LoginForm", () => {
     expect(screen.queryByText("Enter your password.")).not.toBeInTheDocument();
   });
 
+  it("goes back to the page in ?next= after logging in", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { access_token: "tok", token_type: "bearer", expires_in: 3600 }));
+    render(<LoginForm next="/friends" />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/friends"));
+  });
+
+  it.each(["//evil.example/x", "https://evil.example", "/\\evil.example"])("ignores an off-site next (%s) and goes to the feed", async (next) => {
+    fetchMock.mockResolvedValueOnce(json(200, { access_token: "tok", token_type: "bearer", expires_in: 3600 }));
+    render(<LoginForm next={next} />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Log in" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/feed"));
+  });
+
+  it("sends people who are already logged in to the next page", async () => {
+    setToken("tok", 3600);
+    render(<LoginForm next="/u/sam" />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/u/sam"));
+    expect(screen.getByRole("status")).toHaveTextContent("Taking you back");
+  });
+
   it("shows a notice when given one", () => {
     render(<LoginForm notice="Your account is ready. Log in to continue." />);
     expect(screen.getByRole("status")).toHaveTextContent("Your account is ready.");

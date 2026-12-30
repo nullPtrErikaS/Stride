@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, me, type UserMe } from "@/lib/api";
 import { clearToken } from "@/lib/auth";
+import { loginHref } from "@/lib/safe-next";
 import { useHydrated, useToken } from "@/lib/use-auth";
 import { HomeIcon, LogOutIcon, UserIcon, UsersIcon } from "./icons";
 import { Button, ErrorPanel, Loading, Logo, cx } from "./ui";
@@ -35,15 +36,24 @@ type State = { status: "loading" } | { status: "ready"; user: UserMe } | { statu
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const hydrated = useHydrated();
   const token = useToken();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // Set by Log out, so that redirect doesn't offer to come back to this page.
+  const [loggingOut, setLoggingOut] = useState(false);
+  // The page to come back to after logging in again; read when the token goes, not on every navigation.
+  const here = useRef(pathname);
+  useEffect(() => {
+    here.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     if (!hydrated) return;
     if (!token) {
-      router.replace("/login");
+      // Signed out or the session expired: log in again and come back here.
+      router.replace(loggingOut ? "/login" : loginHref(here.current));
       return;
     }
     const controller = new AbortController();
@@ -56,12 +66,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         setState({ status: "error", message: error instanceof ApiError ? error.detail : "Couldn't load your account." });
       });
     return () => controller.abort();
-  }, [hydrated, token, router, attempt]);
+  }, [hydrated, token, router, attempt, loggingOut]);
 
   const logOut = useCallback(() => {
-    clearToken();
-    router.replace("/login");
-  }, [router]);
+    setLoggingOut(true);
+    clearToken(); // the effect above then goes to /login
+  }, []);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });

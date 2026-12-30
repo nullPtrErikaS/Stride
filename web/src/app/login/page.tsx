@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const notice = params.created === "1" ? "Your account is ready. Log in to continue." : undefined;
+  const next = typeof params.next === "string" ? params.next : undefined;
   return (
     <AuthShell
       title="Welcome back"
@@ -21,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </>
       }
     >
-      <LoginForm notice={notice} />
+      <LoginForm notice={notice} next={next} />
     </AuthShell>
   );
 }

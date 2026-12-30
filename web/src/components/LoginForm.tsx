@@ -6,18 +6,21 @@ import { ApiError, login } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { useRedirectIfSignedIn } from "@/lib/use-auth";
 import { focusFirstInvalid } from "@/lib/form-focus";
+import { safeNextPath } from "@/lib/safe-next";
 import { Button, Field, FormAlert } from "./ui";
 
 type Errors = { username?: string; password?: string };
 
-export function LoginForm({ notice }: { notice?: string }) {
+/** `next`: where to go after logging in (from ?next=); only same-site paths are followed, else /feed. */
+export function LoginForm({ notice, next }: { notice?: string; next?: string }) {
   const router = useRouter();
+  const destination = safeNextPath(next) ?? "/feed";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const redirecting = useRedirectIfSignedIn(router);
+  const redirecting = useRedirectIfSignedIn(router, destination);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +36,7 @@ export function LoginForm({ notice }: { notice?: string }) {
     try {
       const token = await login(username.trim(), password);
       setToken(token.access_token, token.expires_in);
-      router.push("/feed");
+      router.push(destination);
     } catch (error) {
       setFormError(error instanceof ApiError ? error.detail : "Something went wrong. Try again.");
       setPending(false);
@@ -43,7 +46,7 @@ export function LoginForm({ notice }: { notice?: string }) {
   if (redirecting && !pending) {
     return (
       <p role="status" className="text-sm text-muted">
-        You&apos;re already logged in. Taking you to your feed…
+        You&apos;re already logged in. {destination === "/feed" ? "Taking you to your feed…" : "Taking you back…"}
       </p>
     );
   }

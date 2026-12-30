@@ -33,10 +33,11 @@ const shell = () =>
   );
 
 describe("AppShell", () => {
-  it("redirects to /login without a token", async () => {
+  it("redirects to /login without a token, remembering the page", async () => {
+    location.pathname = "/friends";
     const api = mockApi();
     shell();
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Ffriends"));
     expect(api.fetchMock).not.toHaveBeenCalled();
   });
 
@@ -72,14 +73,16 @@ describe("AppShell", () => {
     await screen.findByText("Hello Maya");
     await userEvent.setup().click(screen.getByRole("button", { name: "Log out" }));
     expect(getToken()).toBeNull();
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
-  it("redirects when the token is rejected", async () => {
+  it("redirects when the token is rejected, keeping the page", async () => {
+    location.pathname = "/u/sam";
     setToken("stale", 3600);
     mockApi({ "GET /me": () => json(401, { detail: "Not authenticated" }) });
     shell();
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fu%2Fsam"));
     expect(getToken()).toBeNull();
   });
 
@@ -102,7 +105,7 @@ describe("AppShell", () => {
       window.localStorage.clear();
       window.dispatchEvent(new StorageEvent("storage", { key: null }));
     });
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Ffeed"));
   });
 
   it("useSession outside the shell throws", () => {
