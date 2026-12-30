@@ -76,7 +76,7 @@ The rules live in `backend/stride_api/streaks.py`.
   moment. Changing your time zone later doesn't move old posts.
 - Several posts on the same day count as one day.
 - **Personal streak:** the number of days in a row, ending at your newest post, on which you posted.
-  It stays alive while your newest post is from today or yesterday (your today), so you have until
+  It stays alive while your newest post is from today or yesterday in your time zone, so you have until
   the end of your own day to keep it going. Once a full day is missed, the current streak is 0.
   The longest run ever is kept as well.
 - **Friend streak:** the same count, but only over days on which both of you posted, each day taken
