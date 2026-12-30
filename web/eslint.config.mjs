@@ -7,7 +7,7 @@ export default defineConfig([
   ...nextTs,
   {
     rules: {
-      // Raw HTML injection is banned in this app (token lives in localStorage; see team/DECISIONS.md).
+      // Raw HTML injection is banned in this app (the auth token lives in localStorage, so XSS must not be possible).
       "react/no-danger": "error",
     },
   },
