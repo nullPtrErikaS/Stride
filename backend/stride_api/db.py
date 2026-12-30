@@ -14,6 +14,9 @@ def make_engine(url: str) -> Engine:
         kwargs["connect_args"] = {"check_same_thread": False}
         if url in ("sqlite://", "sqlite:///:memory:"):
             kwargs["poolclass"] = StaticPool
+    if "poolclass" not in kwargs:
+        # Sync routes run on a 40-thread pool; each holds one connection, so allow that many.
+        kwargs.update(pool_size=10, max_overflow=40, pool_timeout=10)
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")

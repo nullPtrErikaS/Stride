@@ -286,8 +286,10 @@ def test_event_for_vanished_post_is_dropped(client, live, make_user):
 
 def test_no_connections_means_no_db_work(client, live, make_user, monkeypatch):
     a, ah = make_user("alice")
-    monkeypatch.setattr(live, "_recipients", lambda *_a: pytest.fail("looked up recipients with nobody connected"))
+    calls = []
+    monkeypatch.setattr(live, "_recipients", lambda *a_: calls.append(a_) or {})
     post(client, ah)
+    assert calls == []  # the client flushes delivery, so a lookup would have happened by now
 
 
 # ---------- token expiry ----------
@@ -517,3 +519,32 @@ def test_concurrent_posts_with_open_socket_dont_exhaust_db_pool(tmp_path):
             got = [ws.receive_json() for _ in range(30)]
             assert [m["type"] for m in got] == ["post.created"] * 30
             assert len({m["post"]["id"] for m in got}) == 30
+
+
+def test_worker_survives_base_exception_in_handler():
+    broker = InMemoryBroker()
+    got: list[int] = []
+
+    def die_once(ev):
+        if ev.post_id == 1:
+            raise SystemExit("handler bailed")
+        got.append(ev.post_id)
+
+    broker.subscribe(die_once)
+    broker.publish(Event(type="post.deleted", post_id=1, author_id=1))
+    broker.publish(Event(type="post.deleted", post_id=2, author_id=1))
+    assert broker.flush()
+    assert got == [2]
+    broker.close()
+
+
+def test_close_drains_queued_events():
+    import time as _time
+
+    broker = InMemoryBroker()
+    got: list[int] = []
+    broker.subscribe(lambda ev: (_time.sleep(0.002), got.append(ev.post_id)))
+    for i in range(200):
+        broker.publish(Event(type="post.deleted", post_id=i, author_id=1))
+    broker.close()
+    assert got == list(range(200))

@@ -129,7 +129,7 @@ class InMemoryBroker:
                 for handler in handlers:
                     try:
                         handler(event)
-                    except Exception:
+                    except BaseException:  # noqa: BLE001 - one bad handler must not kill delivery
                         log.exception("live handler failed for %s", event)
             finally:
                 self._queue.task_done()
@@ -143,14 +143,16 @@ class InMemoryBroker:
             time.sleep(0.005)
         return True
 
-    def close(self) -> None:
-        """Stop the worker after it finishes queued events."""
+    def close(self, timeout: float = 30.0) -> None:
+        """Stop taking events, deliver what's queued (up to ``timeout`` seconds), then stop the worker."""
         with self._lock:
             self._closed = True
             thread = self._thread
         if thread is not None:
             self._queue.put(None)
-            thread.join(timeout=5)
+            thread.join(timeout=timeout)
+            if thread.is_alive():
+                log.warning("live worker still busy after %.0fs; %d events not delivered", timeout, self._queue.qsize())
 
 
 def get_publisher(request: Request) -> Handler:

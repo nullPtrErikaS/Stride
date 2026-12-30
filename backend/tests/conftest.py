@@ -42,9 +42,20 @@ def app(settings, clock):
     return create_app(settings, clock=clock)
 
 
+class FlushingClient(TestClient):
+    """After every HTTP call, wait for live-update delivery so tests see a settled state."""
+
+    def request(self, *args, **kwargs):
+        response = super().request(*args, **kwargs)
+        broker = getattr(self.app.state, "broker", None)
+        if broker is not None and hasattr(broker, "flush"):
+            assert broker.flush(), "live delivery did not finish"
+        return response
+
+
 @pytest.fixture()
 def client(app):
-    with TestClient(app) as c:
+    with FlushingClient(app) as c:
         yield c
 
 
