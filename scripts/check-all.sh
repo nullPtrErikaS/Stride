@@ -37,7 +37,7 @@ step() {
   local secs=$((SECONDS - start))
   # Strip ANSI colours before picking the summary line.
   local detail
-  detail=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" | grep -E "$pattern" | tail -n 2 | sed 's/^[[:space:]]*//; s/[[:space:]|]*$//' | paste -sd ';' - | sed 's/;/; /g')
+  detail=$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" | grep -E "$pattern" | tail -n 2 | sed 's/^[[:space:]]*//; s/[[:space:]|]*$//' | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')
   if [ "$status" -eq 0 ]; then
     summary+=("PASS  $name (${secs}s)${detail:+  -  $detail}")
   else
