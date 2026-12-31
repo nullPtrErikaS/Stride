@@ -5,12 +5,12 @@ import {
   ApiError, acceptRequest, cancelRequest, declineRequest, listFriends, listRequests, removeFriend, searchUsers, sendRequest,
   type Friend, type FriendRequests, type Relationship, type UserSearchItem,
 } from "@/lib/api";
+import { rankFriends } from "@/lib/friends";
 import { useDebouncedValue } from "@/lib/use-debounce";
-import { ConfirmButton } from "./ConfirmButton";
-import { CheckIcon, PlusIcon, SearchIcon } from "./icons";
-import { StreakBadge } from "./StreakBadge";
+import { useActionMenu } from "./ActionMenu";
+import { CheckIcon, FlameIcon, PlusIcon, SearchIcon, UserMinusIcon } from "./icons";
 import { UserRow } from "./UserRow";
-import { Button, ErrorPanel, Loading, SectionLabel, Spinner } from "./ui";
+import { Button, ErrorPanel, Loading, SectionLabel, Spinner, cx } from "./ui";
 
 export const SEARCH_DELAY_MS = 250;
 
@@ -53,6 +53,61 @@ export function SearchAction({ relationship, busy, onAdd, onAccept }: { relation
     default:
       return null;
   }
+}
+
+/** The shared streak, the row's main element: flame and days (and the best run). Nothing when there is none. */
+function SharedStreak({ friend }: { friend: Friend }) {
+  const { current, longest, alive } = friend.friend_streak;
+  if (!alive || current === 0) return null;
+  return (
+    <span className="flex flex-col items-end leading-none">
+      <span className="flex items-center gap-1">
+        <span className="sr-only">{current} day friend streak</span>
+        <FlameIcon size={22} className="origin-bottom animate-flame" />
+        <span aria-hidden="true" className="font-display text-2xl font-extrabold tabular-nums tracking-tight">
+          {current}
+        </span>
+      </span>
+      <span className="mt-1 text-[11px] font-medium text-muted">Best {longest}</span>
+    </span>
+  );
+}
+
+/** Under the name when there's no shared streak: the same invitation the rail and profile use. */
+function StartTogether({ friend }: { friend: Friend }) {
+  const { current, alive } = friend.friend_streak;
+  if (alive && current > 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+      <span className="sr-only">0 day friend streak. </span>
+      <FlameIcon lit={false} size={14} />
+      Start a streak together
+    </span>
+  );
+}
+
+function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => Promise<void> }) {
+  const u = friend.user.username;
+  const menu = useActionMenu({
+    label: `Options for @${u}`,
+    actions: [
+      {
+        label: "Remove friend",
+        danger: true,
+        icon: <UserMinusIcon size={18} />,
+        confirm: { question: `Remove @${u}?`, confirmLabel: "Remove", onConfirm: onRemove },
+      },
+    ],
+  });
+  return (
+    <>
+      <UserRow user={friend.user} below={<StartTogether friend={friend} />}>
+        <SharedStreak friend={friend} />
+        <span className="-mr-2">{menu.trigger}</span>
+      </UserRow>
+      {menu.panel ? <div className="px-3 pb-3 sm:px-4">{menu.panel}</div> : null}
+    </>
+  );
 }
 
 export function FriendsView() {
@@ -139,15 +194,18 @@ export function FriendsView() {
   const count = search.results.length;
   const summary = searching ? "Searching…" : search.error ? "" : count === 0 ? `No one matches “${search.q}”.` : `${count} ${count === 1 ? "person" : "people"} found`;
 
+  const card = "overflow-hidden rounded-3xl bg-surface shadow-card ring-1 ring-line/80";
+
   return (
-    <div className="flex flex-col gap-8">
-      <header>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Friends</h1>
+    // Phone: one column. From lg: search and friends on the left, requests and a short explainer in a rail.
+    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:gap-y-6 lg:[grid-template-areas:'head_rail'_'search_rail'_'friends_rail']">
+      <header className="lg:[grid-area:head]">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">Friends</h1>
         <p className="mt-1 text-sm text-muted">Streaks are better together. Find people you know and keep each other going.</p>
       </header>
 
-      <section aria-label="Search people" className="flex flex-col gap-3">
-        <label htmlFor={searchId} className="px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+      <section aria-label="Search people" className="flex flex-col gap-3 lg:[grid-area:search]">
+        <label htmlFor={searchId} className="px-1 font-display text-[15px] font-semibold tracking-tight">
           Find people
         </label>
         <div className="relative">
@@ -177,7 +235,7 @@ export function FriendsView() {
                 {search.error}
               </p>
             ) : count === 0 ? null : (
-              <ul aria-label="Search results" className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+              <ul aria-label="Search results" className={cx("divide-y divide-line", card)}>
                 {search.results.map((r) => (
                   <li key={r.id}>
                     <UserRow user={r}>
@@ -191,87 +249,90 @@ export function FriendsView() {
         ) : null}
       </section>
 
-      {notice ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
-          {notice}
-        </p>
-      ) : null}
+      {lists.status === "ready" && lists.requests.incoming.length + lists.requests.outgoing.length > 0 ? (
+        <section aria-labelledby="requests-label" className="flex flex-col gap-3 lg:sticky lg:top-24 lg:[grid-area:rail]">
+          <SectionLabel id="requests-label">
+            Requests
+            {lists.requests.incoming.length > 0 ? (
+              <span className="ml-2 inline-grid min-w-5 place-items-center rounded-full bg-accent-fill px-1.5 text-xs font-bold text-on-accent">
+                {lists.requests.incoming.length}
+              </span>
+            ) : null}
+          </SectionLabel>
+          <ul className={cx("divide-y divide-line", card)}>
+            {lists.requests.incoming.map((r) => (
+              <li key={`in-${r.user.id}`} aria-label={`Request from ${r.user.display_name}`}>
+                <UserRow user={r.user} meta="wants to be friends" stackActions>
+                  <Button size="sm" disabled={busy.has(r.user.username)} onClick={() => void accept(r.user.username)}>
+                    Accept
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={busy.has(r.user.username)} onClick={() => void decline(r.user.username)}>
+                    Decline
+                  </Button>
+                </UserRow>
+              </li>
+            ))}
+            {lists.requests.outgoing.map((r) => (
+              <li key={`out-${r.user.id}`} aria-label={`Request to ${r.user.display_name}`}>
+                <UserRow user={r.user} meta="request sent">
+                  <Button variant="ghost" size="sm" disabled={busy.has(r.user.username)} onClick={() => void cancel(r.user.username)}>
+                    Cancel
+                  </Button>
+                </UserRow>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <aside aria-label="How shared streaks work" className="hidden rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line/80 lg:sticky lg:top-24 lg:block lg:[grid-area:rail]">
+          <FlameIcon size={28} />
+          <p className="mt-2 font-display text-[15px] font-semibold tracking-tight">How shared streaks work</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            A day counts when you and a friend both post. Keep it going together; your best run shows under the count.
+          </p>
+        </aside>
+      )}
 
-      {lists.status === "loading" ? <Loading label="Loading your friends…" /> : null}
-      {lists.status === "error" ? (
-        <ErrorPanel
-          message={lists.message}
-          onRetry={() => {
-            setLists({ status: "loading" });
-            void reloadLists();
-          }}
-        />
-      ) : null}
+      <div className="flex flex-col gap-4 lg:[grid-area:friends]">
+        {notice ? (
+          <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+            {notice}
+          </p>
+        ) : null}
 
-      {lists.status === "ready" ? (
-        <>
-          {lists.requests.incoming.length + lists.requests.outgoing.length > 0 ? (
-            <section aria-labelledby="requests-label" className="flex flex-col gap-3">
-              <SectionLabel id="requests-label">Requests</SectionLabel>
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-                {lists.requests.incoming.map((r) => (
-                  <li key={`in-${r.user.id}`} aria-label={`Request from ${r.user.display_name}`}>
-                    <UserRow user={r.user} meta="wants to be friends">
-                      <Button size="sm" disabled={busy.has(r.user.username)} onClick={() => void accept(r.user.username)}>
-                        Accept
-                      </Button>
-                      <Button variant="ghost" size="sm" disabled={busy.has(r.user.username)} onClick={() => void decline(r.user.username)}>
-                        Decline
-                      </Button>
-                    </UserRow>
-                  </li>
-                ))}
-                {lists.requests.outgoing.map((r) => (
-                  <li key={`out-${r.user.id}`} aria-label={`Request to ${r.user.display_name}`}>
-                    <UserRow user={r.user} meta="request sent">
-                      <Button variant="ghost" size="sm" disabled={busy.has(r.user.username)} onClick={() => void cancel(r.user.username)}>
-                        Cancel
-                      </Button>
-                    </UserRow>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+        {lists.status === "loading" ? <Loading label="Loading your friends…" /> : null}
+        {lists.status === "error" ? (
+          <ErrorPanel
+            message={lists.message}
+            onRetry={() => {
+              setLists({ status: "loading" });
+              void reloadLists();
+            }}
+          />
+        ) : null}
 
+        {lists.status === "ready" ? (
           <section aria-labelledby="friends-label" className="flex flex-col gap-3">
             <SectionLabel id="friends-label">
               Your friends{lists.friends.length > 0 ? ` · ${lists.friends.length}` : ""}
             </SectionLabel>
             {lists.friends.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line-strong px-6 py-8 text-center">
+              <div className="rounded-3xl border border-dashed border-line-strong px-6 py-8 text-center">
                 <p className="font-display text-base font-semibold tracking-tight">No friends yet</p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Search above for someone you know. Once they accept, you&apos;ll see each other&apos;s posts.</p>
               </div>
             ) : (
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-                {lists.friends.map((f) => (
+              <ul className={cx("divide-y divide-line", card)}>
+                {rankFriends(lists.friends).map((f) => (
                   <li key={f.user.id} aria-label={f.user.display_name}>
-                    <UserRow
-                      user={f.user}
-                      meta={f.friend_streak.current > 0 ? `Best together: ${f.friend_streak.longest}` : "No streak together yet"}
-                    >
-                      <StreakBadge streak={f.friend_streak} size="sm" label="day friend streak" />
-                      <ConfirmButton
-                        label="Remove"
-                        question={`Remove @${f.user.username}?`}
-                        questionFrom="sm"
-                        confirmLabel="Remove"
-                        onConfirm={() => unfriend(f.user.username)}
-                      />
-                    </UserRow>
+                    <FriendRow friend={f} onRemove={() => unfriend(f.user.username)} />
                   </li>
                 ))}
               </ul>
             )}
           </section>
-        </>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

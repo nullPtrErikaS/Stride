@@ -84,3 +84,33 @@ def test_valid_tz_rejects_odd_zones(name):
 
 def test_secret_not_in_repr():
     assert "s3cr3t" not in repr(Settings(secret_key="s3cr3t" * 10))
+
+
+def test_cors_origin_regex_from_env():
+    s = settings_from_env({"STRIDE_SECRET_KEY": "k" * 40, "STRIDE_CORS_ORIGIN_REGEX": r" https://stride(-[a-z0-9-]+)?\.vercel\.app "})
+    assert s.cors_origin_regex == r"https://stride(-[a-z0-9-]+)?\.vercel\.app"
+    assert settings_from_env({"STRIDE_SECRET_KEY": "k" * 40, "STRIDE_CORS_ORIGIN_REGEX": "  "}).cors_origin_regex is None
+
+
+def test_bad_cors_origin_regex_rejected():
+    with pytest.raises(ValueError, match="STRIDE_CORS_ORIGIN_REGEX"):
+        Settings(secret_key="x" * 40, cors_origin_regex="(unclosed")
+
+
+def test_cors_origin_regex_allows_matching_origins_only():
+    from fastapi.testclient import TestClient
+    from stride_api.main import create_app
+
+    app = create_app(Settings(secret_key="x" * 40, database_url="sqlite://",
+                              cors_origin_regex=r"https://stride(-[a-z0-9-]+)?\.vercel\.app"))
+    with TestClient(app) as c:
+        def allowed(origin: str) -> str | None:
+            r = c.options("/health", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
+            return r.headers.get("access-control-allow-origin")
+
+        assert allowed("https://stride.vercel.app") == "https://stride.vercel.app"
+        assert allowed("https://stride-git-main-someone.vercel.app") == "https://stride-git-main-someone.vercel.app"
+        assert allowed("http://localhost:3000") == "http://localhost:3000"  # the plain list still applies
+        assert allowed("https://stride.vercel.app.evil.test") is None
+        assert allowed("https://evilstride.vercel.app") is None
+        assert allowed("http://stride.vercel.app") is None

@@ -1,7 +1,7 @@
 /**
- * Avatar tints: each username always gets the same soft color from a small palette.
- * The colors live in globals.css as --color-avatar-0..5 (light and dark values), so Tailwind sees the
- * full class names here.
+ * Avatar tints: each username always gets the same gradient from a small palette.
+ * The gradients live in globals.css as the bg-avatar-0..5 utilities, so Tailwind sees the full
+ * class names here.
  */
 export const AVATAR_TINTS = ["bg-avatar-0", "bg-avatar-1", "bg-avatar-2", "bg-avatar-3", "bg-avatar-4", "bg-avatar-5"] as const;
 

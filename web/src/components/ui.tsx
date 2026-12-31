@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
 import { useId } from "react";
 import { avatarTint } from "@/lib/avatar";
+import { FlameIcon } from "./icons";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -30,13 +31,18 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "md" | "sm";
 
 const base =
-  "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100";
+  "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100";
 
+/*
+ * Disabled states are drawn per variant, not by fading: a faded accent reads as broken (washed-out
+ * peach in light mode, mud in dark). A disabled primary is a calm neutral chip instead.
+ * Hover only applies while enabled (not-disabled also matches links, which are never :disabled).
+ */
 const variants: Record<Variant, string> = {
-  primary: "bg-accent-fill text-on-accent hover:bg-accent-fill-hover",
-  secondary: "border border-line bg-surface text-ink hover:border-line-strong hover:bg-sunken",
-  ghost: "text-muted hover:bg-sunken hover:text-ink",
-  danger: "border border-danger/30 bg-danger-soft text-danger hover:border-danger/60",
+  primary: "bg-accent-fill text-on-accent hover:not-disabled:bg-accent-fill-hover disabled:bg-line disabled:text-muted",
+  secondary: "border border-line bg-surface text-ink hover:not-disabled:border-line-strong hover:not-disabled:bg-sunken disabled:text-muted",
+  ghost: "text-muted hover:not-disabled:bg-sunken hover:not-disabled:text-ink disabled:opacity-60",
+  danger: "border border-danger/30 bg-danger-soft text-danger hover:not-disabled:border-danger/60 disabled:opacity-60",
 };
 
 const sizes: Record<Size, string> = { md: "px-5 text-sm", sm: "min-w-11 px-3 text-sm" };
@@ -103,6 +109,57 @@ export function Field({ label, error, hint, className, ...input }: FieldProps) {
   );
 }
 
+type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  ref?: Ref<HTMLSelectElement>;
+  children: ReactNode;
+};
+
+/** A labelled native <select> styled like Field, with the same hint/error wiring. */
+export function SelectField({ label, error, hint, className, children, ...select }: SelectFieldProps) {
+  const id = useId();
+  const hintId = hint && !error ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  return (
+    <div className={cx("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId ?? hintId}
+          className={cx(
+            "min-h-11 w-full appearance-none rounded-xl border bg-surface py-2 pl-3.5 pr-10 text-base text-ink",
+            "transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
+            error ? "border-danger" : "border-field-line hover:border-muted",
+          )}
+          {...select}
+        >
+          {children}
+        </select>
+        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </div>
+      {hintId ? (
+        <p id={hintId} className="text-xs text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {errorId ? (
+        <p id={errorId} className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function FormAlert({ message }: { message: string | null }) {
   // Always rendered so screen readers announce changes to the live region.
   return (
@@ -112,31 +169,95 @@ export function FormAlert({ message }: { message: string | null }) {
   );
 }
 
+/**
+ * Log in / sign up. From lg: a warm brand panel on the left (what Stride is, in one look) and the form
+ * on the right. On phones: the logo, a one-line pitch, then the form card.
+ */
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-6 sm:pt-12">
-      <Logo />
-      <div className="mt-10 rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8">
-        <h1 className="font-display text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-muted">{subtitle}</p>
-        <div className="mt-6">{children}</div>
+    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <BrandPanel />
+      <div className="mx-auto flex w-full max-w-md flex-col px-5 pb-10 pt-6 sm:pt-10 lg:max-w-[26rem] lg:justify-center lg:py-16">
+        <div className="lg:hidden">
+          <Logo />
+          <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+            <span aria-hidden="true" className="h-px w-6 bg-line-strong" />
+            One win a day, with friends.
+          </p>
+        </div>
+        <div className="mt-8 rounded-3xl bg-surface p-6 shadow-card ring-1 ring-line/80 sm:p-8 lg:mt-0">
+          <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight">{title}</h1>
+          <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
+          <div className="mt-7">{children}</div>
+        </div>
+        <p className="mt-6 text-center text-sm text-muted">{footer}</p>
       </div>
-      <p className="mt-6 text-center text-sm text-muted">{footer}</p>
     </main>
   );
 }
 
-/** Small uppercase label above a group. */
+/** The left half of the auth pages from lg up: the pitch, and a still of a day in the app. */
+function BrandPanel() {
+  const rows = [
+    { name: "Jonas", seed: "demo_jonas", text: "Wrote 800 words before work", cheers: 3 },
+    { name: "Lena", seed: "demo_lena", text: "Played the nocturne, no stops", cheers: 5 },
+  ];
+  return (
+    <aside
+      aria-hidden="true"
+      className="relative hidden overflow-hidden bg-accent-soft px-12 py-10 lg:flex lg:flex-col xl:px-16"
+    >
+      {/* A soft warm glow behind the pitch; flat color everywhere else. */}
+      <div className="pointer-events-none absolute -left-24 -top-24 size-[28rem] rounded-full bg-flame/10 blur-3xl" />
+      <div className="relative">
+        <Logo />
+      </div>
+      <div className="relative my-auto max-w-md py-12">
+        <h2 className="font-display text-[44px] font-extrabold leading-[1.05] tracking-tight text-balance text-ink">
+          One win a day. Friends who notice.
+        </h2>
+        <p className="mt-4 max-w-sm text-base leading-relaxed text-muted text-pretty">
+          Post what you got done, cheer your friends, and keep a streak going together.
+        </p>
+        <div className="mt-10 flex flex-col gap-2.5">
+          <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 shadow-float ring-1 ring-line/80">
+            <span className="grid size-11 place-items-center rounded-xl bg-accent-soft">
+              <FlameIcon size={26} />
+            </span>
+            <p className="leading-tight">
+              <span className="font-display text-2xl font-extrabold tabular-nums tracking-tight">14</span>
+              <span className="ml-1.5 text-sm font-semibold">day streak</span>
+              <span className="block text-xs text-muted">Today&apos;s in. Your streak is safe.</span>
+            </p>
+          </div>
+          {rows.map((r, i) => (
+            <div key={r.seed} className={cx("flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 shadow-card ring-1 ring-line/80", i === 1 && "ml-6 opacity-90")}>
+              <Avatar name={r.name} seed={r.seed} size="sm" />
+              <p className="min-w-0 flex-1 leading-snug">
+                <span className="block text-xs font-semibold text-muted">{r.name}</span>
+                <span className="block truncate text-[15px] font-medium text-ink">{r.text}</span>
+              </p>
+              <span className="text-xs font-semibold tabular-nums text-accent">+{r.cheers}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="relative text-xs text-muted">Streak days end at midnight in your own time zone.</p>
+    </aside>
+  );
+}
+
+/** A quiet heading above a group: sentence case, small and semibold (no all-caps eyebrows). */
 export function SectionLabel({ children, id, className, tabIndex }: { children: ReactNode; id?: string; className?: string; tabIndex?: number }) {
   return (
-    <h2 id={id} tabIndex={tabIndex} className={cx("px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted", className)}>
+    <h2 id={id} tabIndex={tabIndex} className={cx("px-1 font-display text-[15px] font-semibold tracking-tight text-ink", className)}>
       {children}
     </h2>
   );
 }
 
-/** Initials on a soft tint that `seed` (the username) picks, so each person keeps one color. */
-export function Avatar({ name, seed, size = "md" }: { name: string; seed?: string; size?: "sm" | "md" | "lg" }) {
+/** White initials on a gradient that `seed` (the username) picks, so each person keeps one look. */
+export function Avatar({ name, seed, size = "md", className }: { name: string; seed?: string; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -147,11 +268,13 @@ export function Avatar({ name, seed, size = "md" }: { name: string; seed?: strin
     <span
       aria-hidden="true"
       className={cx(
-        "grid shrink-0 place-items-center rounded-full border border-line font-display font-semibold text-ink",
+        "grid shrink-0 select-none place-items-center rounded-full font-display font-semibold tracking-wide text-white",
         avatarTint(seed ?? name),
+        size === "xs" && "size-7 text-[10px]",
         size === "sm" && "size-9 text-xs",
         size === "md" && "size-10 text-sm",
         size === "lg" && "size-16 text-xl",
+        className,
       )}
     >
       {initials || "?"}
