@@ -71,7 +71,7 @@ export function FeedRail() {
             {top.map((f) => (
               <li key={f.user.id} className="flex min-h-12 items-center gap-2.5">
                 <Avatar name={f.user.display_name} seed={f.user.username} size="xs" />
-                <Link href={`/u/${f.user.username}`} className="min-w-0 flex-1 truncate rounded text-sm font-medium hover:underline">
+                <Link href={`/u/${f.user.username}`} title={f.user.display_name} className="line-clamp-2 min-w-0 flex-1 break-words rounded text-sm font-medium leading-snug hover:underline">
                   {f.user.display_name}
                 </Link>
                 {f.friend_streak.alive && f.friend_streak.current > 0 ? (

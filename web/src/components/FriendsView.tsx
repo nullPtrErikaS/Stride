@@ -113,6 +113,7 @@ function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => Promi
 export function FriendsView() {
   const searchId = useId();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const q = useDebouncedValue(query.trim(), SEARCH_DELAY_MS);
   const [search, setSearch] = useState<Search>({ q: "", results: [], error: null });
   const [lists, setLists] = useState<Lists>({ status: "loading" });
@@ -211,6 +212,7 @@ export function FriendsView() {
         <div className="relative">
           <SearchIcon size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input
+            ref={searchRef}
             id={searchId}
             type="search"
             value={query}
@@ -220,8 +222,26 @@ export function FriendsView() {
             spellCheck={false}
             placeholder="Search by name or username"
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-field-line bg-surface pl-10 pr-4 text-base text-ink shadow-card placeholder:text-muted hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) setQuery("");
+            }}
+            className="min-h-12 w-full rounded-xl border border-field-line bg-surface pl-10 pr-12 text-base text-ink shadow-card placeholder:text-muted hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
           />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+              className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          ) : null}
         </div>
         {/* One live region that is always there: shown for "Searching…" and "No one matches", only read out for the count. */}
         <p role="status" data-testid="search-status" className={showResults && summary && (searching || count === 0) ? "flex items-center gap-2 px-1 text-sm text-muted" : "sr-only"}>

@@ -6,6 +6,7 @@ import { deferred, json, makePost, makeUser, mockApi } from "@/test/api-mock";
 import { FakeSocket } from "@/test/fake-socket";
 import { TestSession } from "@/test/session";
 import { getToken, setToken } from "./auth";
+import { todayIn } from "./streak";
 import { liveAction } from "./use-live-feed";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationModule());
@@ -94,7 +95,7 @@ describe("live feed in FeedView", () => {
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByText("Posting…", { selector: "span" })).toBeInTheDocument();
 
-    const saved = mine({ id: 90, text: "Shipped live", created_at: new Date().toISOString() });
+    const saved = mine({ id: 90, text: "Shipped live", created_at: new Date().toISOString(), local_date: todayIn("UTC") });
     send(ws, { type: "post.created", post: saved });
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByRole("article")).not.toHaveAttribute("aria-busy");

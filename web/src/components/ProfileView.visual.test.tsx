@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Profile } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { SAM, json, makePost, makeUser, mockApi, streak } from "@/test/api-mock";
@@ -15,6 +15,9 @@ const profile = (extra: Partial<Profile> = {}): Profile => ({ ...SAM, relationsh
 
 describe("profile layout", () => {
   it("lists one author's posts without repeating their name, with the day in each stamp", async () => {
+    // The stamp drops the year only for this year's posts, so pin the clock to the fixture's year.
+    vi.useFakeTimers({ now: new Date("2026-12-20T12:00:00Z"), shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     mockApi({
       "GET /users/sam": () => json(200, profile()),
       "GET /users/sam/posts": () => json(200, { items: [makePost({ id: 1, text: "Old win", created_at: "2026-12-01T15:30:00Z" })], next_cursor: null }),

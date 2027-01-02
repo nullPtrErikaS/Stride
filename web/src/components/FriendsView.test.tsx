@@ -20,6 +20,20 @@ function lists(friends: unknown[] = [], requests: unknown = NO_REQUESTS) {
 }
 
 describe("search", () => {
+  it("has its own clear button and Escape clears the box", async () => {
+    mockApi({ ...lists(), "GET /users/search": () => json(200, [{ ...SAM, relationship: "none" }]) });
+    render(<FriendsView />);
+    const u = userEvent.setup();
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    await u.type(box(), "sam");
+    await u.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(box()).toHaveValue("");
+    expect(box()).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+    await u.type(box(), "sam{Escape}");
+    expect(box()).toHaveValue("");
+  });
+
   it("waits 250 ms after typing stops and sends one request", async () => {
     const api = mockApi({ ...lists(), "GET /users/search": () => json(200, [{ ...SAM, relationship: "none" }]) });
     render(<FriendsView />);
